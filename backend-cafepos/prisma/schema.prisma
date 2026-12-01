@@ -183,6 +183,8 @@ model Beverage {
   basePrice   Float
   isActive    Boolean @default(false) // RN-03: requiere receta para activarse
   allowsMilk  Boolean @default(true)  // RN-06
+  description String  @default("") @db.VarChar(500)
+  imageUrl    String? @db.VarChar(500)
 
   drinkType    DrinkType     @relation(fields: [idDrinkType], references: [id])
   flavor       Flavor        @relation(fields: [idFlavor], references: [id])

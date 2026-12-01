@@ -1,0 +1,371 @@
+### Peticiones del panel de staff y administración (REST Client de VSCode).
+### Con PANEL_STUBS=true en el .env responden los stubs; ver CONTRATO-PANEL.md.
+
+@host = http://localhost:3000
+
+### Login admin
+# @name loginAdmin
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{ "correo": "admin@itson.mx", "password": "cafeteria2026" }
+
+###
+@admin = {{loginAdmin.response.body.data.access_token}}
+
+### Login staff
+# @name loginStaff
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{ "correo": "barista@itson.mx", "password": "cafeteria2026" }
+
+###
+@staff = {{loginStaff.response.body.data.access_token}}
+
+
+######## SESIÓN ########
+
+### Sesión del panel (nombre, sucursal, mustChangePassword)
+GET {{host}}/auth/yo
+Authorization: Bearer {{staff}}
+
+### Recuperar acceso -> 202
+POST {{host}}/auth/password/forgot
+Content-Type: application/json
+
+{ "correo": "barista@itson.mx" }
+
+### Restablecer contraseña con el token del enlace
+POST {{host}}/auth/password/reset
+Content-Type: application/json
+
+{ "token": "token-de-prueba-123", "password": "nueva-segura-1" }
+
+### Cambiar contraseña temporal
+PATCH {{host}}/auth/password
+Authorization: Bearer {{staff}}
+Content-Type: application/json
+
+{ "passwordActual": "cafeteria2026", "passwordNueva": "nueva-segura-1" }
+
+### Sucursales
+GET {{host}}/locations
+Authorization: Bearer {{admin}}
+
+
+######## DASHBOARD ########
+
+### Resumen del día (staff: su sucursal)
+GET {{host}}/dashboard/summary
+Authorization: Bearer {{staff}}
+
+### Staff pidiendo otra sucursal -> 403
+GET {{host}}/dashboard/summary?idLocation=2
+Authorization: Bearer {{staff}}
+
+### Admin viendo la Sucursal Norte
+GET {{host}}/dashboard/summary?idLocation=2
+Authorization: Bearer {{admin}}
+
+### Notificaciones
+GET {{host}}/notifications
+Authorization: Bearer {{staff}}
+
+
+######## ÓRDENES ########
+
+### Lista paginada (filtros opcionales)
+GET {{host}}/orders?status=PENDING&page=1&pageSize=20
+Authorization: Bearer {{staff}}
+
+### Buscar por número o cliente
+GET {{host}}/orders?q=maría
+Authorization: Bearer {{staff}}
+
+### Detalle
+GET {{host}}/orders/1048
+Authorization: Bearer {{staff}}
+
+### Aceptar (PENDING -> IN_PROGRESS)
+PATCH {{host}}/orders/1053/status
+Authorization: Bearer {{staff}}
+Content-Type: application/json
+
+{ "status": "IN_PROGRESS" }
+
+### Saltar pasos -> 409
+PATCH {{host}}/orders/1053/status
+Authorization: Bearer {{staff}}
+Content-Type: application/json
+
+{ "status": "COMPLETED" }
+
+### Rechazar con motivo
+POST {{host}}/orders/1048/reject
+Authorization: Bearer {{staff}}
+Content-Type: application/json
+
+{ "reason": "NO_STOCK", "message": "Lamentamos el inconveniente, no tenemos leche disponible." }
+
+### Motivo inválido -> 400
+POST {{host}}/orders/1048/reject
+Authorization: Bearer {{staff}}
+Content-Type: application/json
+
+{ "reason": "PORQUE_SI", "message": "x" }
+
+
+######## VENTA EN CAJA ########
+
+### Menú del panel con disponibilidad por sucursal
+GET {{host}}/menu?idLocation=1
+
+### Menú real (sin idLocation: lo que usa la app del cliente)
+GET {{host}}/menu
+
+### Buscar cliente
+GET {{host}}/clients/search?q=6447
+Authorization: Bearer {{staff}}
+
+### Resumen antes de cobrar
+POST {{host}}/orders/preview
+Authorization: Bearer {{staff}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "idBeverage": 1, "quantity": 2, "customization": { "sizeId": 2, "milkId": 6, "extraIds": [11], "note": "poco hielo" } },
+    { "idBeverage": 6, "quantity": 1, "customization": { "sizeId": 1 } }
+  ],
+  "idClient": 2,
+  "useWallet": true
+}
+
+### Producto agotado en la sucursal -> 409
+POST {{host}}/orders/preview
+Authorization: Bearer {{staff}}
+Content-Type: application/json
+
+{ "items": [{ "idBeverage": 2, "quantity": 1 }] }
+
+### Registrar la venta en efectivo
+POST {{host}}/orders/in-store
+Authorization: Bearer {{staff}}
+Content-Type: application/json
+
+{
+  "items": [{ "idBeverage": 1, "quantity": 1, "customization": { "sizeId": 2 } }],
+  "paymentMethod": "CASH",
+  "cashReceived": 200
+}
+
+### Cobrar un pedido de app con pago pendiente
+POST {{host}}/payments
+Authorization: Bearer {{staff}}
+Content-Type: application/json
+
+{ "idOrder": 1053, "method": "CASH" }
+
+
+######## INVENTARIO ########
+
+### Existencias de la sucursal
+GET {{host}}/inventory
+Authorization: Bearer {{staff}}
+
+### Solo stock bajo
+GET {{host}}/inventory?state=LOW
+Authorization: Bearer {{staff}}
+
+### Movimientos de un insumo
+GET {{host}}/inventory/movements?idIngredient=4
+Authorization: Bearer {{staff}}
+
+### Ajuste de entrada
+POST {{host}}/inventory/adjustments
+Authorization: Bearer {{staff}}
+Content-Type: application/json
+
+{ "idIngredient": 4, "direction": "IN", "quantity": 5, "reason": "PURCHASE" }
+
+### Salida mayor a la existencia -> 409
+POST {{host}}/inventory/adjustments
+Authorization: Bearer {{staff}}
+Content-Type: application/json
+
+{ "idIngredient": 4, "direction": "OUT", "quantity": 500, "reason": "WASTE" }
+
+
+######## INSUMOS (admin) ########
+
+### Lista
+GET {{host}}/ingredients?status=active
+Authorization: Bearer {{admin}}
+
+### Staff -> 403
+GET {{host}}/ingredients
+Authorization: Bearer {{staff}}
+
+### Crear
+POST {{host}}/ingredients
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "name": "Mango en cubos", "unit": "kg", "minStock": 2 }
+
+### Editar (la existencia no se toca)
+PATCH {{host}}/ingredients/4
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "minStock": 7 }
+
+### Productos que lo usan
+GET {{host}}/ingredients/6/usage
+Authorization: Bearer {{admin}}
+
+### Desactivar
+PATCH {{host}}/ingredients/6/active
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "isActive": false }
+
+
+######## PRODUCTOS Y RECETAS (admin) · REAL, contra la base ########
+
+### Lista con disponibilidad (activos)
+GET {{host}}/menu/admin/products?status=active
+Authorization: Bearer {{admin}}
+
+### Staff -> 403
+GET {{host}}/menu/admin/products
+Authorization: Bearer {{staff}}
+
+### Insumos para la receta
+GET {{host}}/menu/admin/ingredients
+Authorization: Bearer {{admin}}
+
+### Detalle con receta
+GET {{host}}/menu/beverages/1
+Authorization: Bearer {{admin}}
+
+### Id que no existe -> 404
+GET {{host}}/menu/beverages/9999
+Authorization: Bearer {{admin}}
+
+### Crear activo con receta (aparece en GET /menu del portal)
+# @name nuevoProducto
+POST {{host}}/menu/beverages
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{
+  "name": "Latte de prueba",
+  "idDrinkType": 1,
+  "idFlavor": 1,
+  "basePrice": 6.5,
+  "description": "Creado desde el panel",
+  "isActive": true,
+  "recipe": [{ "idIngredient": 1, "baseQuantity": 18 }, { "idIngredient": 3, "baseQuantity": 1 }]
+}
+
+###
+@idNuevo = {{nuevoProducto.response.body.data.id}}
+
+### Activar sin receta -> 409 (RN-03)
+POST {{host}}/menu/beverages
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "name": "Sin receta", "idDrinkType": 1, "idFlavor": 1, "basePrice": 5, "isActive": true }
+
+### Validación -> 400 (precio negativo, nombre vacío)
+POST {{host}}/menu/beverages
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "name": "", "idDrinkType": 1, "idFlavor": 1, "basePrice": -1 }
+
+### Editar precio y descripción
+PATCH {{host}}/menu/beverages/{{idNuevo}}
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "basePrice": 7, "description": "Precio actualizado" }
+
+### Reemplazar receta
+PUT {{host}}/menu/beverages/{{idNuevo}}/recipe
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "items": [{ "idIngredient": 1, "baseQuantity": 20 }, { "idIngredient": 3, "baseQuantity": 1 }] }
+
+### Desactivar (deja de aparecer en el portal)
+PATCH {{host}}/menu/beverages/{{idNuevo}}/active
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "isActive": false }
+
+### Menú del portal: confirmar que ya no está
+GET {{host}}/menu
+
+
+######## PERSONAL (admin) ########
+
+### Lista
+GET {{host}}/staff?status=active
+Authorization: Bearer {{admin}}
+
+### Alta
+POST {{host}}/staff
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "name": "Rosa Félix", "email": "rosa@mimamatcha.mx", "phone": "6441000006", "temporaryPassword": "temporal-2026" }
+
+### Editar
+PATCH {{host}}/staff/3
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "phone": "6449999999" }
+
+### Desactivar
+PATCH {{host}}/staff/4/active
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "isActive": false }
+
+### Desactivarse a sí mismo -> 409
+PATCH {{host}}/staff/1/active
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "isActive": false }
+
+
+######## HISTORIAL Y REPORTES (admin) ########
+
+### Historial de inventario
+GET {{host}}/audit-log?module=INVENTORY
+Authorization: Bearer {{admin}}
+
+### Exportar historial (CSV)
+GET {{host}}/audit-log/export
+Authorization: Bearer {{admin}}
+
+### Reporte de ventas de la semana
+GET {{host}}/reports/sales
+Authorization: Bearer {{admin}}
+
+### Reporte de inventario por rango
+GET {{host}}/reports/inventory?from=2026-11-24&to=2026-12-01
+Authorization: Bearer {{admin}}
+
+### Exportar reporte de ventas (CSV)
+GET {{host}}/reports/export?type=sales
+Authorization: Bearer {{admin}}

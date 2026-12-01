@@ -12,16 +12,25 @@ import {
     MenuOptionNotFoundError,
     MilkNotAllowedError,
 } from '../dominio/errores';
-import { Customization, OptionKind, Quote } from '../dominio/entidades';
+import { Beverage, Customization, OptionKind, Quote, RecipeLine } from '../dominio/entidades';
+import type {
+    IngredientOption,
+    ProductAdminItem,
+    ProductAvailability,
+    ProductDetail,
+} from '../../panel/contrato/respuestas';
 import { MENU_REPOSITORY, type MenuRepository } from '../dominio/menu.repository';
 import {
     CreateBeverageDto,
     CreateDrinkTypeDto,
     CreateFlavorDto,
     CreateOptionDto,
+    ProductsQueryDto,
     QuoteDto,
+    RecipeItemDto,
     SaveRecipeDto,
     SetActiveDto,
+    UpdateBeverageDto,
     UpdatePriceDto,
 } from '../dto/menu.dto';
 import { toMenuResponse } from '../dto/menu-response.dto';
@@ -58,14 +67,164 @@ export class MenuService {
         return this.repo.createOption(dto.kind, dto.name, dto.surcharge);
     }
 
-    createBeverage(dto: CreateBeverageDto) {
-        return this.repo.createBeverage({
-            name: dto.name,
+    // Alta desde el panel: valida tipo y sabor (RN-01), guarda la receta base
+    // si viene y solo activa la bebida si tiene receta (RN-03).
+    async createBeverage(dto: CreateBeverageDto): Promise<ProductDetail> {
+        await this.validarTipoYSabor(dto.idDrinkType, dto.idFlavor);
+        const receta = dto.recipe ?? [];
+        if (dto.isActive && receta.length === 0) {
+            throw new BeverageWithoutRecipeError();
+        }
+        await this.validarInsumos(receta);
+
+        const bebida = await this.repo.createBeverage({
+            name: dto.name.trim(),
             idDrinkType: dto.idDrinkType,
             idFlavor: dto.idFlavor,
             basePrice: dto.basePrice,
             allowsMilk: dto.allowsMilk ?? true,
+            description: dto.description?.trim() ?? '',
+            imageUrl: dto.imageUrl ?? null,
         });
+
+        if (receta.length > 0) {
+            await this.repo.saveRecipe(bebida.id, this.aLineas(receta));
+        }
+        if (dto.isActive) {
+            await this.repo.setBeverageActive(bebida.id, true);
+        }
+        return this.productDetail(bebida.id);
+    }
+
+    // Edición completa desde el panel. Igual que el precio, solo afecta
+    // pedidos futuros: lo vendido conserva su precio congelado (RN-50).
+    async updateBeverage(id: number, dto: UpdateBeverageDto): Promise<ProductDetail> {
+        const bebida = await this.repo.findBeverage(id);
+        if (!bebida) {
+            throw new BeverageNotFoundError();
+        }
+        if (dto.idDrinkType !== undefined || dto.idFlavor !== undefined) {
+            await this.validarTipoYSabor(dto.idDrinkType ?? bebida.idDrinkType, dto.idFlavor ?? bebida.idFlavor);
+        }
+        await this.repo.updateBeverage(id, {
+            ...(dto.name !== undefined && { name: dto.name.trim() }),
+            ...(dto.idDrinkType !== undefined && { idDrinkType: dto.idDrinkType }),
+            ...(dto.idFlavor !== undefined && { idFlavor: dto.idFlavor }),
+            ...(dto.basePrice !== undefined && { basePrice: dto.basePrice }),
+            ...(dto.allowsMilk !== undefined && { allowsMilk: dto.allowsMilk }),
+            ...(dto.description !== undefined && { description: dto.description.trim() }),
+            ...(dto.imageUrl !== undefined && { imageUrl: dto.imageUrl }),
+        });
+        return this.productDetail(id);
+    }
+
+    // GET /menu/admin/products: activas e inactivas, con disponibilidad.
+    async listAdminProducts(q: ProductsQueryDto): Promise<ProductAdminItem[]> {
+        const [tipos, sabores, bebidas] = await Promise.all([
+            this.repo.findAllTypes(),
+            this.repo.findFlavors(),
+            this.repo.findAllBeverages(),
+        ]);
+        const texto = q.q?.trim().toLowerCase();
+        const filtradas = bebidas
+            .filter((b) => !q.idDrinkType || b.idDrinkType === Number(q.idDrinkType))
+            .filter((b) => !q.status || b.isActive === (q.status === 'active'))
+            .filter((b) => !texto || b.name.toLowerCase().includes(texto));
+
+        return await Promise.all(
+            filtradas.map(async (b) => {
+                const lineas = await this.repo.findRecipeLines(b.id);
+                return this.aProductoAdmin(
+                    b,
+                    lineas,
+                    tipos.find((t) => t.id === b.idDrinkType)?.name ?? '',
+                    sabores.find((f) => f.id === b.idFlavor)?.name ?? '',
+                );
+            }),
+        );
+    }
+
+    async productDetail(id: number): Promise<ProductDetail> {
+        const bebida = await this.repo.findBeverage(id);
+        if (!bebida) {
+            throw new BeverageNotFoundError();
+        }
+        const [tipo, sabor, lineas] = await Promise.all([
+            this.repo.findDrinkType(bebida.idDrinkType),
+            this.repo.findFlavor(bebida.idFlavor),
+            this.repo.findRecipeLines(id),
+        ]);
+        return {
+            ...this.aProductoAdmin(bebida, lineas, tipo?.name ?? '', sabor?.name ?? ''),
+            description: bebida.description,
+            allowsMilk: bebida.allowsMilk,
+            recipe: lineas.map((l) => ({
+                idIngredient: l.idIngredient,
+                ingredientName: l.ingredientName,
+                baseQuantity: l.baseQuantity,
+                stock: l.stock,
+            })),
+        };
+    }
+
+    // Insumos para armar la receta en el formulario del panel.
+    async ingredientOptions(): Promise<IngredientOption[]> {
+        return await this.repo.findAllIngredients();
+    }
+
+    private aProductoAdmin(b: Beverage, lineas: RecipeLine[], typeName: string, flavorName: string): ProductAdminItem {
+        const { availability, canMake } = this.disponibilidad(lineas);
+        return {
+            id: b.id,
+            name: b.name,
+            idDrinkType: b.idDrinkType,
+            typeName,
+            idFlavor: b.idFlavor,
+            flavorName,
+            basePrice: b.basePrice,
+            recipeIngredients: lineas.length,
+            availability,
+            canMake,
+            isActive: b.isActive,
+            imageUrl: b.imageUrl,
+        };
+    }
+
+    // Sin receta o sin existencia suficiente para una unidad: Agotado.
+    private disponibilidad(lineas: RecipeLine[]): { availability: ProductAvailability; canMake: number } {
+        if (lineas.length === 0) {
+            return { availability: 'OUT_OF_STOCK', canMake: 0 };
+        }
+        const canMake = Math.min(
+            ...lineas.map((l) => (l.baseQuantity > 0 ? Math.floor(l.stock / l.baseQuantity) : Number.MAX_SAFE_INTEGER)),
+        );
+        return { availability: canMake > 0 ? 'AVAILABLE' : 'OUT_OF_STOCK', canMake };
+    }
+
+    private async validarTipoYSabor(idDrinkType: number, idFlavor: number): Promise<void> {
+        const tipo = await this.repo.findDrinkType(idDrinkType);
+        if (!tipo) {
+            throw new DrinkTypeNotFoundError();
+        }
+        const sabor = await this.repo.findFlavor(idFlavor);
+        if (!sabor) {
+            throw new FlavorNotFoundError();
+        }
+        if (sabor.idDrinkType !== idDrinkType) {
+            throw new FlavorNotAllowedError();
+        }
+    }
+
+    private async validarInsumos(items: RecipeItemDto[]): Promise<void> {
+        for (const item of items) {
+            if (!(await this.repo.findIngredient(item.idIngredient))) {
+                throw new IngredientNotFoundError();
+            }
+        }
+    }
+
+    private aLineas(items: RecipeItemDto[]) {
+        return items.map((item) => ({ idIngredient: item.idIngredient, baseQuantity: item.baseQuantity }));
     }
 
     // RN-04/RN-08: no hay borrado, solo baja lógica para conservar el historial.
@@ -110,7 +269,8 @@ export class MenuService {
             throw new BeverageWithoutRecipeError();
         }
 
-        return this.repo.setBeverageActive(id, dto.isActive);
+        await this.repo.setBeverageActive(id, dto.isActive);
+        return this.productDetail(id);
     }
 
     async updateBeveragePrice(id: number, dto: UpdatePriceDto) {
@@ -138,21 +298,9 @@ export class MenuService {
             throw new EmptyRecipeError();
         }
 
-        for (const item of dto.items) {
-            const ingrediente = await this.repo.findIngredient(item.idIngredient);
-
-            if (!ingrediente) {
-                throw new IngredientNotFoundError();
-            }
-        }
-
-        return this.repo.saveRecipe(
-            idBeverage,
-            dto.items.map((item) => ({
-                idIngredient: item.idIngredient,
-                baseQuantity: item.baseQuantity,
-            })),
-        );
+        await this.validarInsumos(dto.items);
+        await this.repo.saveRecipe(idBeverage, this.aLineas(dto.items));
+        return this.productDetail(idBeverage);
     }
 
     // RN-01, RN-02, RN-06 y RN-07: validar y cotizar siempre el sistema.

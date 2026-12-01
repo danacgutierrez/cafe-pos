@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { Beverage, DrinkType, Flavor, MenuOption, OptionKind } from '../dominio/entidades';
+import { Beverage, BeverageData, DrinkType, Flavor, MenuOption, OptionKind, RecipeLine } from '../dominio/entidades';
 import {
     IngredientReference,
+    IngredientStock,
     MenuRepository,
     RecipeItemData,
 } from '../dominio/menu.repository';
@@ -83,17 +84,21 @@ export class PrismaMenuRepository implements MenuRepository {
         return fila ? this.aBebida(fila) : null;
     }
 
-    async createBeverage(datos: {
-        name: string;
-        idDrinkType: number;
-        idFlavor: number;
-        basePrice: number;
-        allowsMilk: boolean;
-    }): Promise<Beverage> {
+    async createBeverage(datos: BeverageData): Promise<Beverage> {
         // RN-03: se crea desactivada; la dueña la activa cuando ya tiene receta.
         const fila = await this.prisma.beverage.create({
             data: { ...datos, isActive: false },
             include: { recipe: true },
+        });
+        return this.aBebida(fila);
+    }
+
+    async updateBeverage(id: number, datos: Partial<BeverageData>): Promise<Beverage> {
+        // Igual que el precio: solo afecta pedidos futuros (RN-50).
+        const fila = await this.prisma.beverage.update({
+            where: { id },
+            data: datos,
+            include: { recipe: { include: { items: true } } },
         });
         return this.aBebida(fila);
     }
@@ -121,6 +126,25 @@ export class PrismaMenuRepository implements MenuRepository {
     async findIngredient(id: number): Promise<IngredientReference | null> {
         const fila = await this.prisma.ingredient.findUnique({ where: { id } });
         return fila ? { id: fila.id, name: fila.name } : null;
+    }
+
+    async findAllIngredients(): Promise<IngredientStock[]> {
+        const filas = await this.prisma.ingredient.findMany({ orderBy: { name: 'asc' } });
+        return filas.map((fila) => ({ id: fila.id, name: fila.name, stock: Number(fila.stock) }));
+    }
+
+    async findRecipeLines(idBeverage: number): Promise<RecipeLine[]> {
+        const filas = await this.prisma.recipeItem.findMany({
+            where: { recipe: { idBeverage } },
+            include: { ingredient: true },
+            orderBy: { id: 'asc' },
+        });
+        return filas.map((fila) => ({
+            idIngredient: fila.idIngredient,
+            ingredientName: fila.ingredient.name,
+            baseQuantity: Number(fila.baseQuantity),
+            stock: Number(fila.ingredient.stock),
+        }));
     }
 
     async saveRecipe(idBeverage: number, items: RecipeItemData[]): Promise<Beverage> {
@@ -153,6 +177,8 @@ export class PrismaMenuRepository implements MenuRepository {
         basePrice: number;
         isActive: boolean;
         allowsMilk: boolean;
+        description: string;
+        imageUrl: string | null;
         recipe: { id: number; idBeverage: number; items?: unknown[] } | null;
     }): Beverage {
         return {
@@ -163,6 +189,8 @@ export class PrismaMenuRepository implements MenuRepository {
             basePrice: Number(fila.basePrice),
             isActive: fila.isActive,
             allowsMilk: fila.allowsMilk,
+            description: fila.description,
+            imageUrl: fila.imageUrl,
             recipe: fila.recipe
                 ? {
                       id: fila.recipe.id,

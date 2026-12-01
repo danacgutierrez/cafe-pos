@@ -8,6 +8,7 @@ import {
     Patch,
     Post,
     Put,
+    Query,
 } from '@nestjs/common';
 import { Publico } from '../../auth/decoradores/publico.decorator';
 import { Roles } from '../../auth/decoradores/roles.decorator';
@@ -17,9 +18,11 @@ import {
     CreateDrinkTypeDto,
     CreateFlavorDto,
     CreateOptionDto,
+    ProductsQueryDto,
     QuoteDto,
     SaveRecipeDto,
     SetActiveDto,
+    UpdateBeverageDto,
     UpdatePriceDto,
 } from '../dto/menu.dto';
 import { MenuService } from '../servicio/menu.service';
@@ -77,10 +80,36 @@ export class MenuController {
         return this.service.setOptionActive(id, dto);
     }
 
+    // Panel administrativo: todas las bebidas, activas e inactivas.
+    @Roles(Rol.admin)
+    @Get('admin/products')
+    listAdminProducts(@Query() q: ProductsQueryDto) {
+        return this.service.listAdminProducts(q);
+    }
+
+    // Panel administrativo: insumos para armar la receta.
+    @Roles(Rol.admin)
+    @Get('admin/ingredients')
+    ingredientOptions() {
+        return this.service.ingredientOptions();
+    }
+
+    @Roles(Rol.admin)
+    @Get('beverages/:id')
+    productDetail(@Param('id', ParseIntPipe) id: number) {
+        return this.service.productDetail(id);
+    }
+
     @Roles(Rol.admin)
     @Post('beverages')
     createBeverage(@Body() dto: CreateBeverageDto) {
         return this.service.createBeverage(dto);
+    }
+
+    @Roles(Rol.admin)
+    @Patch('beverages/:id')
+    updateBeverage(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateBeverageDto) {
+        return this.service.updateBeverage(id, dto);
     }
 
     @Roles(Rol.admin)

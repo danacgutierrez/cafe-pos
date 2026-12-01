@@ -42,7 +42,28 @@ export class Beverage {
     basePrice!: number;
     isActive!: boolean;
     allowsMilk!: boolean;
+    description!: string;
+    imageUrl!: string | null;
     recipe?: Recipe | null;
+}
+
+// Datos que el panel puede escribir en una bebida (alta y edición).
+export interface BeverageData {
+    name: string;
+    idDrinkType: number;
+    idFlavor: number;
+    basePrice: number;
+    allowsMilk: boolean;
+    description: string;
+    imageUrl: string | null;
+}
+
+// Una línea de la receta base con los datos del insumo (panel).
+export interface RecipeLine {
+    idIngredient: number;
+    ingredientName: string;
+    baseQuantity: number;
+    stock: number;
 }
 
 // Elecciones del cliente sobre una bebida (glosario: personalización).

@@ -3,11 +3,14 @@ import {
     IsArray,
     IsBoolean,
     IsEnum,
+    IsIn,
     IsInt,
+    IsNumberString,
     IsNumber,
     IsOptional,
     IsPositive,
     IsString,
+    IsUrl,
     Length,
     Max,
     Min,
@@ -65,6 +68,89 @@ export class CreateBeverageDto {
     @IsOptional()
     @IsBoolean()
     allowsMilk?: boolean;
+
+    // Panel administrativo (avance 4).
+    @IsOptional()
+    @IsString()
+    @Length(0, 500)
+    description?: string;
+
+    // URL devuelta por POST /uploads/images.
+    @IsOptional()
+    @IsUrl({ require_tld: false })
+    @Length(1, 500)
+    imageUrl?: string;
+
+    // Receta base en el mismo alta. Sin receta la bebida queda inactiva.
+    @IsOptional()
+    @IsArray()
+    @ValidateNested({ each: true })
+    @Type(() => RecipeItemDto)
+    recipe?: RecipeItemDto[];
+
+    // Solo se puede activar si trae receta (RN-03).
+    @IsOptional()
+    @IsBoolean()
+    isActive?: boolean;
+}
+
+// PATCH /menu/beverages/:id — edición completa desde el panel.
+export class UpdateBeverageDto {
+    @IsOptional()
+    @IsString()
+    @Length(1, 100)
+    name?: string;
+
+    @IsOptional()
+    @IsInt()
+    @IsPositive()
+    idDrinkType?: number;
+
+    @IsOptional()
+    @IsInt()
+    @IsPositive()
+    idFlavor?: number;
+
+    @IsOptional()
+    @IsNumber({ maxDecimalPlaces: 2 })
+    @Min(0)
+    basePrice?: number;
+
+    @IsOptional()
+    @IsBoolean()
+    allowsMilk?: boolean;
+
+    @IsOptional()
+    @IsString()
+    @Length(0, 500)
+    description?: string;
+
+    // null quita la imagen.
+    @IsOptional()
+    @IsUrl({ require_tld: false })
+    @Length(1, 500)
+    imageUrl?: string | null;
+}
+
+// GET /menu/admin/products. Los query params llegan como texto.
+export class ProductsQueryDto {
+    @IsOptional()
+    @IsNumberString()
+    idDrinkType?: string;
+
+    @IsOptional()
+    @IsIn(['active', 'inactive'])
+    status?: 'active' | 'inactive';
+
+    @IsOptional()
+    @IsString()
+    @Length(1, 100)
+    q?: string;
+
+    // Reservado para cuando haya existencias por sucursal.
+    @IsOptional()
+    @IsNumberString()
+    idLocation?: string;
 }
 
 export class CustomizationDto {

@@ -14,8 +14,15 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   // CORS, validacion, filtro e interceptores.
+  // Orígenes permitidos: el portal del cliente (5173) y el panel
+  // administrativo (5174). Se pueden cambiar con CORS_ORIGINS en el .env,
+  // separados por comas.
+  const origenes = (process.env.CORS_ORIGINS ?? 'http://localhost:5173,http://localhost:5174')
+    .split(',')
+    .map((origen) => origen.trim())
+    .filter(Boolean);
   app.enableCors({
-    origin: ['http://localhost:5173'],
+    origin: origenes,
     exposedHeaders: ['Location', 'X-Request-Id'],
   });
   app.useGlobalPipes(

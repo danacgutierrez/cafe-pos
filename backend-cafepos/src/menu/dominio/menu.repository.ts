@@ -1,4 +1,4 @@
-import { Beverage, DrinkType, Flavor, MenuOption, OptionKind } from './entidades';
+import { Beverage, BeverageData, DrinkType, Flavor, MenuOption, OptionKind, RecipeLine } from './entidades';
 
 export interface RecipeItemData {
     idIngredient: number;
@@ -8,6 +8,10 @@ export interface RecipeItemData {
 export interface IngredientReference {
     id: number;
     name: string;
+}
+
+export interface IngredientStock extends IngredientReference {
+    stock: number;
 }
 
 export interface MenuRepository {
@@ -28,17 +32,15 @@ export interface MenuRepository {
 
     findAllBeverages(): Promise<Beverage[]>;
     findBeverage(id: number): Promise<Beverage | null>;
-    createBeverage(datos: {
-        name: string;
-        idDrinkType: number;
-        idFlavor: number;
-        basePrice: number;
-        allowsMilk: boolean;
-    }): Promise<Beverage>;
+    createBeverage(datos: BeverageData): Promise<Beverage>;
+    updateBeverage(id: number, datos: Partial<BeverageData>): Promise<Beverage>;
     setBeverageActive(id: number, isActive: boolean): Promise<Beverage>;
     updateBeveragePrice(id: number, basePrice: number): Promise<Beverage>;
 
     findIngredient(id: number): Promise<IngredientReference | null>;
+    findAllIngredients(): Promise<IngredientStock[]>;
+    // Receta base de una bebida con nombre y existencia de cada insumo.
+    findRecipeLines(idBeverage: number): Promise<RecipeLine[]>;
     // RN-03/RN-30: crear o reemplazar la receta no borra historial de pedidos.
     saveRecipe(idBeverage: number, items: RecipeItemData[]): Promise<Beverage>;
 }

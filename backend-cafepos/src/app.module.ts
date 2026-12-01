@@ -12,9 +12,13 @@ import { InventoryModule } from './inventario/modulo/inventory.module';
 import { PaymentsModule } from './pagos/modulo/payments.module';
 import { RewardsModule } from './recompensas/modulo/rewards.module';
 import { StatusModule } from './estados/modulo/status.module';
+import { PanelStubsAntesModule, PanelStubsDespuesModule } from './panel/panel-stubs.module';
 
 @Module({
   imports: [
+    // Stubs del panel (solo con PANEL_STUBS=true). Este va PRIMERO para
+    // sobrescribir rutas existentes; ver src/panel/panel-stubs.module.ts.
+    PanelStubsAntesModule.registrar(),
     AuthModule,
     OrdersModule,
     ProductsModule,
@@ -25,6 +29,8 @@ import { StatusModule } from './estados/modulo/status.module';
     RewardsModule,
     StatusModule,
     PrismaModule,
+    // Rutas nuevas del panel (solo con PANEL_STUBS=true). Va AL FINAL.
+    PanelStubsDespuesModule.registrar(),
   ],
   controllers: [AppController],
   providers: [AppService],
