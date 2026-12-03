@@ -25,7 +25,7 @@ import {
     ReportesStubController,
 } from './stubs/administracion.stub';
 import { MenuOverrideStubController, UploadsStubController } from './stubs/catalogo.stub';
-import { InsumosStubController, InventarioOverrideStubController } from './stubs/inventario.stub';
+import { InventarioOverrideStubController } from './stubs/inventario.stub';
 import {
     ClientesStubController,
     OrdenesOverrideStubController,
@@ -76,7 +76,7 @@ export class PanelStubsDespuesModule {
                 OrdenesStubController,
                 ClientesStubController,
                 UploadsStubController,
-                InsumosStubController,
+
                 PersonalStubController,
                 HistorialStubController,
                 ReportesStubController,
