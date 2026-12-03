@@ -83,13 +83,15 @@ model OrderDetail {
 }
 
 model Usuario {
-  id           Int      @id @default(autoincrement())
-  correo       String   @unique @db.VarChar(160)
-  passwordHash String   @db.VarChar(72)
-  rol          String   @default("client") @db.VarChar(20)
-  creadoEn     DateTime @default(now())
-  idClient     Int?     @unique
-  client       Client?  @relation(fields: [idClient], references: [id])
+  idLocation   Int?
+  location     Location? @relation(fields: [idLocation], references: [id])
+  id           Int       @id @default(autoincrement())
+  correo       String    @unique @db.VarChar(160)
+  passwordHash String    @db.VarChar(72)
+  rol          String    @default("client") @db.VarChar(20)
+  creadoEn     DateTime  @default(now())
+  idClient     Int?      @unique
+  client       Client?   @relation(fields: [idClient], references: [id])
 
   @@map("usuarios")
 }
@@ -140,9 +142,9 @@ model LoyaltyTransaction {
 // no codigo. La dueña los agrega o desactiva desde la API.
 // ============================================================
 model DrinkType {
-  id       Int      @id @default(autoincrement())
-  name     String   @db.VarChar(100)
-  isActive Boolean  @default(true)
+  id       Int     @id @default(autoincrement())
+  name     String  @db.VarChar(100)
+  isActive Boolean @default(true)
 
   flavors   Flavor[]
   beverages Beverage[]
@@ -182,7 +184,7 @@ model Beverage {
   idFlavor    Int
   basePrice   Float
   isActive    Boolean @default(false) // RN-03: requiere receta para activarse
-  allowsMilk  Boolean @default(true)  // RN-06
+  allowsMilk  Boolean @default(true) // RN-06
   description String  @default("") @db.VarChar(500)
   imageUrl    String? @db.VarChar(500)
 
@@ -200,7 +202,7 @@ model Recipe {
   id         Int @id @default(autoincrement())
   idBeverage Int @unique
 
-  beverage Beverage    @relation(fields: [idBeverage], references: [id])
+  beverage Beverage     @relation(fields: [idBeverage], references: [id])
   items    RecipeItem[]
 
   @@map("recipes")
@@ -224,10 +226,13 @@ model RecipeItem {
 // Inventario (RN-25 a RN-34)
 // ============================================================
 model Ingredient {
-  id       Int    @id @default(autoincrement())
-  name     String @db.VarChar(100)
-  stock    Float  @default(0)
-  minStock Float  @default(0) // RN-32: alerta cuando stock <= minStock
+  unit     String            @default("g") @db.VarChar(5)
+  isActive Boolean           @default(true)
+  stocks   IngredientStock[]
+  id       Int               @id @default(autoincrement())
+  name     String            @db.VarChar(100)
+  stock    Float             @default(0)
+  minStock Float             @default(0) // RN-32: alerta cuando stock <= minStock
 
   recipeItems RecipeItem[]
   movements   InventoryMovement[]
@@ -238,14 +243,17 @@ model Ingredient {
 // Los movimientos no se editan ni se borran (RN-30). quantity es con
 // signo: positivo entra, negativo sale.
 model InventoryMovement {
-  id           Int      @id @default(autoincrement())
+  idLocation   Int?
+  location     Location? @relation(fields: [idLocation], references: [id])
+  note         String?   @db.Text
+  id           Int       @id @default(autoincrement())
   idIngredient Int
-  movementType String   @db.VarChar(20) // ENTRY, SALE, WASTE, ADJUSTMENT, RETURN
+  movementType String    @db.VarChar(20) // ENTRY, SALE, WASTE, ADJUSTMENT, RETURN
   quantity     Float
   balanceAfter Float
-  reason       String?  @db.Text
-  responsible  String?  @db.VarChar(100)
-  createdAt    DateTime @default(now())
+  reason       String?   @db.Text
+  responsible  String?   @db.VarChar(100)
+  createdAt    DateTime  @default(now())
 
   ingredient Ingredient @relation(fields: [idIngredient], references: [id])
 
@@ -270,4 +278,30 @@ model Payment {
 
   @@index([idOrder])
   @@map("payments")
+}
+
+model Location {
+  id      Int    @id @default(autoincrement())
+  name    String @db.VarChar(100)
+  address String @db.VarChar(255)
+
+  users     Usuario[]
+  stocks    IngredientStock[]
+  movements InventoryMovement[]
+
+  @@map("locations")
+}
+
+model IngredientStock {
+  idIngredient Int
+  idLocation   Int
+  stock        Float @default(0)
+  minStock     Float @default(0)
+
+  ingredient Ingredient @relation(fields: [idIngredient], references: [id])
+  location   Location   @relation(fields: [idLocation], references: [id])
+
+  @@id([idIngredient, idLocation])
+  @@index([idLocation])
+  @@map("ingredient_stocks")
 }

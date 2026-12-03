@@ -15,6 +15,7 @@ export interface IngredientStock extends IngredientReference {
 }
 
 export interface MenuRepository {
+    locationExists(idLocation: number): Promise<boolean>;
     findAllTypes(): Promise<DrinkType[]>;
     findDrinkType(id: number): Promise<DrinkType | null>;
     createDrinkType(name: string): Promise<DrinkType>;
@@ -40,7 +41,7 @@ export interface MenuRepository {
     findIngredient(id: number): Promise<IngredientReference | null>;
     findAllIngredients(): Promise<IngredientStock[]>;
     // Receta base de una bebida con nombre y existencia de cada insumo.
-    findRecipeLines(idBeverage: number): Promise<RecipeLine[]>;
+    findRecipeLines(idBeverage: number, idLocation?: number): Promise<RecipeLine[]>;
     // RN-03/RN-30: crear o reemplazar la receta no borra historial de pedidos.
     saveRecipe(idBeverage: number, items: RecipeItemData[]): Promise<Beverage>;
 }

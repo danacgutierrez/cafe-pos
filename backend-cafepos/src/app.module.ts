@@ -1,3 +1,4 @@
+import { InsumosModule } from './insumos/insumos.module';
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -25,6 +26,7 @@ import { PanelStubsAntesModule, PanelStubsDespuesModule } from './panel/panel-st
     ClientsModule,
     MenuModule,
     InventoryModule,
+    InsumosModule,
     PaymentsModule,
     RewardsModule,
     StatusModule,

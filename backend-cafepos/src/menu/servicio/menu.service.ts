@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import {
     BeverageNotFoundError,
     BeverageWithoutRecipeError,
@@ -39,7 +39,18 @@ import { toMenuResponse } from '../dto/menu-response.dto';
 export class MenuService {
     constructor(@Inject(MENU_REPOSITORY) private readonly repo: MenuRepository) {}
 
-    async listCatalog() {
+    private async validarSucursal(idLocation: number): Promise<void> {
+        if (!Number.isSafeInteger(idLocation) || idLocation <= 0 || idLocation > 2147483647) {
+            throw new BadRequestException('Identificador de sucursal invalido.');
+        }
+
+        if (!(await this.repo.locationExists(idLocation))) {
+            throw new NotFoundException('Sucursal no encontrada.');
+        }
+    }
+
+    async listCatalog(idLocation = 1) {
+        await this.validarSucursal(idLocation);
         const [drinkTypes, flavors, options, beverages] = await Promise.all([
             this.repo.findAllTypes(),
             this.repo.findFlavors(),
@@ -51,7 +62,14 @@ export class MenuService {
             drinkTypes.filter((tipo) => tipo.isActive),
             flavors.filter((sabor) => sabor.isActive),
             options.filter((opcion) => opcion.isActive),
-            beverages.filter((bebida) => bebida.isActive),
+            await Promise.all(
+                beverages.filter((bebida) => bebida.isActive).map(async (bebida) => ({
+                    ...bebida,
+                    ...this.disponibilidad(
+                        await this.repo.findRecipeLines(bebida.id, idLocation),
+                    ),
+                })),
+            ),
         );
     }
 
@@ -120,6 +138,7 @@ export class MenuService {
 
     // GET /menu/admin/products: activas e inactivas, con disponibilidad.
     async listAdminProducts(q: ProductsQueryDto): Promise<ProductAdminItem[]> {
+        await this.validarSucursal(Number(q.idLocation ?? 1));
         const [tipos, sabores, bebidas] = await Promise.all([
             this.repo.findAllTypes(),
             this.repo.findFlavors(),
@@ -133,7 +152,7 @@ export class MenuService {
 
         return await Promise.all(
             filtradas.map(async (b) => {
-                const lineas = await this.repo.findRecipeLines(b.id);
+                const lineas = await this.repo.findRecipeLines(b.id, Number(q.idLocation ?? 1));
                 return this.aProductoAdmin(
                     b,
                     lineas,
@@ -195,6 +214,10 @@ export class MenuService {
         if (lineas.length === 0) {
             return { availability: 'OUT_OF_STOCK', canMake: 0 };
         }
+        if (lineas.some((l) => l.isActive === false)) {
+            return { availability: 'INACTIVE_INGREDIENT', canMake: 0 };
+        }
+
         const canMake = Math.min(
             ...lineas.map((l) => (l.baseQuantity > 0 ? Math.floor(l.stock / l.baseQuantity) : Number.MAX_SAFE_INTEGER)),
         );

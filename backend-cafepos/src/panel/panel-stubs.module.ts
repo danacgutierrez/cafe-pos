@@ -24,8 +24,7 @@ import {
     PersonalStubController,
     ReportesStubController,
 } from './stubs/administracion.stub';
-import { MenuOverrideStubController, UploadsStubController } from './stubs/catalogo.stub';
-import { InsumosStubController, InventarioOverrideStubController } from './stubs/inventario.stub';
+import { UploadsStubController } from './stubs/catalogo.stub';
 import {
     ClientesStubController,
     OrdenesOverrideStubController,
@@ -55,8 +54,7 @@ export class PanelStubsAntesModule {
                 AuthYoStubController,
                 OrdenesOverrideStubController,
                 PagosOverrideStubController,
-                MenuOverrideStubController,
-                InventarioOverrideStubController,
+
             ],
         };
     }
@@ -76,7 +74,7 @@ export class PanelStubsDespuesModule {
                 OrdenesStubController,
                 ClientesStubController,
                 UploadsStubController,
-                InsumosStubController,
+
                 PersonalStubController,
                 HistorialStubController,
                 ReportesStubController,

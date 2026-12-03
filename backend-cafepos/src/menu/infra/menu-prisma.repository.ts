@@ -12,6 +12,13 @@ import {
 export class PrismaMenuRepository implements MenuRepository {
     constructor(private readonly prisma: PrismaService) {}
 
+    async locationExists(idLocation: number): Promise<boolean> {
+        const location = await this.prisma.location.findUnique({
+            where: { id: idLocation },
+        });
+        return location !== null;
+    }
+
     async findAllTypes(): Promise<DrinkType[]> {
         return (await this.prisma.drinkType.findMany({ orderBy: { id: 'asc' } })) as DrinkType[];
     }
@@ -129,21 +136,22 @@ export class PrismaMenuRepository implements MenuRepository {
     }
 
     async findAllIngredients(): Promise<IngredientStock[]> {
-        const filas = await this.prisma.ingredient.findMany({ orderBy: { name: 'asc' } });
+        const filas = await this.prisma.ingredient.findMany({ where: { isActive: true }, orderBy: { name: 'asc' } });
         return filas.map((fila) => ({ id: fila.id, name: fila.name, stock: Number(fila.stock) }));
     }
 
-    async findRecipeLines(idBeverage: number): Promise<RecipeLine[]> {
+    async findRecipeLines(idBeverage: number, idLocation = 1): Promise<RecipeLine[]> {
         const filas = await this.prisma.recipeItem.findMany({
             where: { recipe: { idBeverage } },
-            include: { ingredient: true },
+            include: { ingredient: { include: { stocks: { where: { idLocation } } } } },
             orderBy: { id: 'asc' },
         });
         return filas.map((fila) => ({
             idIngredient: fila.idIngredient,
             ingredientName: fila.ingredient.name,
             baseQuantity: Number(fila.baseQuantity),
-            stock: Number(fila.ingredient.stock),
+            stock: Number(fila.ingredient.stocks[0]?.stock ?? 0) * (['kg', 'L'].includes(fila.ingredient.unit) ? 1000 : 1),
+            isActive: fila.ingredient.isActive,
         }));
     }
 
