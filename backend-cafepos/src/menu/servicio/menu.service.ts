@@ -195,6 +195,10 @@ export class MenuService {
         if (lineas.length === 0) {
             return { availability: 'OUT_OF_STOCK', canMake: 0 };
         }
+        if (lineas.some((l) => l.isActive === false)) {
+            return { availability: 'INACTIVE_INGREDIENT', canMake: 0 };
+        }
+
         const canMake = Math.min(
             ...lineas.map((l) => (l.baseQuantity > 0 ? Math.floor(l.stock / l.baseQuantity) : Number.MAX_SAFE_INTEGER)),
         );

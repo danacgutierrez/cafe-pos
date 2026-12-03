@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import type { Prisma } from '../../generado/prisma/client';
 import { Ingredient, InventoryMovement, MovementType } from '../dominio/entidades';
 import {
     IngredientNotFoundError,
@@ -14,131 +15,175 @@ import {
 
 @Injectable()
 export class PrismaInventoryRepository implements InventoryRepository {
+    private readonly idLocation = 1;
+
     constructor(private readonly prisma: PrismaService) {}
 
     async findAll(): Promise<Ingredient[]> {
-        return (await this.prisma.ingredient.findMany({ orderBy: { id: 'asc' } })) as Ingredient[];
+        return await this.prisma.ingredient.findMany({
+            orderBy: { id: 'asc' },
+        });
     }
 
     async findById(id: number): Promise<Ingredient | null> {
-        return await this.prisma.ingredient.findUnique({ where: { id } });
+        return await this.prisma.ingredient.findUnique({
+            where: { id },
+        });
     }
 
     async findMovements(idIngredient?: number): Promise<InventoryMovement[]> {
         return (await this.prisma.inventoryMovement.findMany({
-            where: idIngredient ? { idIngredient } : undefined,
+            where: {
+                idLocation: this.idLocation,
+                ...(idIngredient !== undefined ? { idIngredient } : {}),
+            },
             orderBy: { createdAt: 'desc' },
         })) as InventoryMovement[];
     }
 
     async averageDailyConsumption(idIngredient: number, days: number): Promise<number> {
-        const desde = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+        const desde = new Date(Date.now() - days * 86400000);
+
         const total = await this.prisma.inventoryMovement.aggregate({
             where: {
                 idIngredient,
+                idLocation: this.idLocation,
                 movementType: MovementType.SALE,
                 createdAt: { gte: desde },
             },
             _sum: { quantity: true },
         });
+
         return Math.abs(Number(total._sum.quantity ?? 0)) / days;
     }
 
-    async registerEntry(idIngredient: number, quantity: number, responsible?: string): Promise<InventoryMovement> {
-        const ingrediente = await this.prisma.ingredient.findUnique({ where: { id: idIngredient } });
+    private async mover(
+        tx: Prisma.TransactionClient,
+        idIngredient: number,
+        quantity: number,
+        movementType: MovementType,
+        reason: string,
+        responsible?: string,
+    ): Promise<InventoryMovement> {
+        const ingrediente = await tx.ingredient.findUnique({
+            where: { id: idIngredient },
+        });
 
         if (!ingrediente) {
             throw new IngredientNotFoundError();
         }
 
-        const [movimiento] = await this.prisma.$transaction(async (tx) => {
-            const actualizado = await tx.ingredient.update({
-                where: { id: idIngredient },
-                data: { stock: { increment: quantity } },
-            });
-            const creado = await tx.inventoryMovement.create({
-                data: {
-                    idIngredient,
-                    movementType: MovementType.ENTRY,
-                    quantity,
-                    balanceAfter: actualizado.stock,
-                    reason: 'Entrada de insumo',
-                    responsible,
-                },
-            });
-            return [creado];
+        if (!ingrediente.isActive && movementType !== MovementType.RETURN) {
+            throw new ConflictException('El insumo esta inactivo.');
+        }
+
+        const key = {
+            idIngredient,
+            idLocation: this.idLocation,
+        };
+
+        await tx.ingredientStock.upsert({
+            where: { idIngredient_idLocation: key },
+            update: {},
+            create: {
+                ...key,
+                stock: ingrediente.stock,
+                minStock: ingrediente.minStock,
+            },
         });
 
-        return movimiento as InventoryMovement;
-    }
+        const actualizado = await tx.ingredientStock.updateMany({
+            where: {
+                ...key,
+                ...(quantity < 0
+                    ? { stock: { gte: Math.abs(quantity) } }
+                    : {}),
+            },
+            data: {
+                stock: { increment: quantity },
+            },
+        });
 
-    // RN-25, RN-27 y RN-28: validar todo antes de descontar para que no
-    // quede existencia negativa ni un descuento parcial.
-    async consume(datos: MoveDatos): Promise<InventoryMovement[]> {
-        return await this.prisma.$transaction(async (tx) => {
-            for (const movimiento of datos.movements) {
-                const ingrediente = await tx.ingredient.findUnique({ where: { id: movimiento.idIngredient } });
-
-                if (!ingrediente) {
-                    throw new IngredientNotFoundError();
-                }
-
-                if (ingrediente.stock < movimiento.quantity) {
-                    throw new InsufficientStockError(ingrediente.name);
-                }
+        if (actualizado.count !== 1) {
+            if (movementType === MovementType.SALE) {
+                throw new InsufficientStockError(ingrediente.name);
             }
 
+            throw new NegativeStockError();
+        }
+
+        const existencia = await tx.ingredientStock.findUniqueOrThrow({
+            where: { idIngredient_idLocation: key },
+        });
+
+        await tx.ingredient.update({
+            where: { id: idIngredient },
+            data: { stock: existencia.stock },
+        });
+
+        const creado = await tx.inventoryMovement.create({
+            data: {
+                ...key,
+                movementType,
+                quantity,
+                balanceAfter: existencia.stock,
+                reason,
+                responsible,
+            },
+        });
+
+        return creado as InventoryMovement;
+    }
+
+    async registerEntry(
+        idIngredient: number,
+        quantity: number,
+        responsible?: string,
+    ): Promise<InventoryMovement> {
+        return this.prisma.$transaction((tx) =>
+            this.mover(
+                tx,
+                idIngredient,
+                quantity,
+                MovementType.ENTRY,
+                'Entrada de insumo',
+                responsible,
+            ),
+        );
+    }
+
+    async consume(datos: MoveDatos): Promise<InventoryMovement[]> {
+        return this.prisma.$transaction(async (tx) => {
             const creados: InventoryMovement[] = [];
 
             for (const movimiento of datos.movements) {
-                const actualizado = await tx.ingredient.update({
-                    where: { id: movimiento.idIngredient },
-                    data: { stock: { decrement: movimiento.quantity } },
-                });
-                const creado = await tx.inventoryMovement.create({
-                    data: {
-                        idIngredient: movimiento.idIngredient,
-                        movementType: MovementType.SALE,
-                        quantity: -movimiento.quantity,
-                        balanceAfter: actualizado.stock,
-                        reason: datos.reason ?? 'Consumo por pedido',
-                        responsible: datos.responsible,
-                    },
-                });
-                creados.push(creado as InventoryMovement);
+                creados.push(await this.mover(
+                    tx,
+                    movimiento.idIngredient,
+                    -movimiento.quantity,
+                    MovementType.SALE,
+                    datos.reason ?? 'Consumo por pedido',
+                    datos.responsible,
+                ));
             }
 
             return creados;
         });
     }
 
-    // RN-31: devolver insumos con un movimiento nuevo, nunca editando el anterior.
     async returnStock(datos: MoveDatos): Promise<InventoryMovement[]> {
-        return await this.prisma.$transaction(async (tx) => {
+        return this.prisma.$transaction(async (tx) => {
             const creados: InventoryMovement[] = [];
 
             for (const movimiento of datos.movements) {
-                const ingrediente = await tx.ingredient.findUnique({ where: { id: movimiento.idIngredient } });
-
-                if (!ingrediente) {
-                    throw new IngredientNotFoundError();
-                }
-
-                const actualizado = await tx.ingredient.update({
-                    where: { id: movimiento.idIngredient },
-                    data: { stock: { increment: movimiento.quantity } },
-                });
-                const creado = await tx.inventoryMovement.create({
-                    data: {
-                        idIngredient: movimiento.idIngredient,
-                        movementType: MovementType.RETURN,
-                        quantity: movimiento.quantity,
-                        balanceAfter: actualizado.stock,
-                        reason: datos.reason ?? 'Devolución por cancelación',
-                        responsible: datos.responsible,
-                    },
-                });
-                creados.push(creado as InventoryMovement);
+                creados.push(await this.mover(
+                    tx,
+                    movimiento.idIngredient,
+                    movimiento.quantity,
+                    MovementType.RETURN,
+                    datos.reason ?? 'Devolucion por cancelacion',
+                    datos.responsible,
+                ));
             }
 
             return creados;
@@ -146,52 +191,47 @@ export class PrismaInventoryRepository implements InventoryRepository {
     }
 
     async setMinStock(idIngredient: number, minStock: number): Promise<Ingredient> {
-        const ingrediente = await this.prisma.ingredient.findUnique({ where: { id: idIngredient } });
-
-        if (!ingrediente) {
-            throw new IngredientNotFoundError();
-        }
-
-        return await this.prisma.ingredient.update({
-            where: { id: idIngredient },
-            data: { minStock },
-        });
-    }
-
-    // RN-28/RN-30: mermas y ajustes nunca editan el movimiento anterior;
-    // siempre generan uno nuevo con fecha, motivo y responsable.
-    async registerMovement(datos: MovementDatos): Promise<InventoryMovement> {
-        return await this.prisma.$transaction(async (tx) => {
+        return this.prisma.$transaction(async (tx) => {
             const ingrediente = await tx.ingredient.findUnique({
-                where: { id: datos.idIngredient },
+                where: { id: idIngredient },
             });
 
             if (!ingrediente) {
                 throw new IngredientNotFoundError();
             }
 
-            const nuevoStock = Number(ingrediente.stock) + datos.quantity;
-            if (nuevoStock < 0) {
-                throw new NegativeStockError();
-            }
+            const key = {
+                idIngredient,
+                idLocation: this.idLocation,
+            };
 
-            const actualizado = await tx.ingredient.update({
-                where: { id: datos.idIngredient },
-                data: { stock: nuevoStock },
-            });
-
-            const creado = await tx.inventoryMovement.create({
-                data: {
-                    idIngredient: datos.idIngredient,
-                    movementType: datos.movementType,
-                    quantity: datos.quantity,
-                    balanceAfter: actualizado.stock,
-                    reason: datos.reason,
-                    responsible: datos.responsible,
+            await tx.ingredientStock.upsert({
+                where: { idIngredient_idLocation: key },
+                update: { minStock },
+                create: {
+                    ...key,
+                    stock: ingrediente.stock,
+                    minStock,
                 },
             });
 
-            return creado as InventoryMovement;
+            return tx.ingredient.update({
+                where: { id: idIngredient },
+                data: { minStock },
+            });
         });
+    }
+
+    async registerMovement(datos: MovementDatos): Promise<InventoryMovement> {
+        return this.prisma.$transaction((tx) =>
+            this.mover(
+                tx,
+                datos.idIngredient,
+                datos.quantity,
+                datos.movementType,
+                datos.reason,
+                datos.responsible,
+            ),
+        );
     }
 }

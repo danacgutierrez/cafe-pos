@@ -129,7 +129,7 @@ export class PrismaMenuRepository implements MenuRepository {
     }
 
     async findAllIngredients(): Promise<IngredientStock[]> {
-        const filas = await this.prisma.ingredient.findMany({ orderBy: { name: 'asc' } });
+        const filas = await this.prisma.ingredient.findMany({ where: { isActive: true }, orderBy: { name: 'asc' } });
         return filas.map((fila) => ({ id: fila.id, name: fila.name, stock: Number(fila.stock) }));
     }
 
@@ -143,7 +143,8 @@ export class PrismaMenuRepository implements MenuRepository {
             idIngredient: fila.idIngredient,
             ingredientName: fila.ingredient.name,
             baseQuantity: Number(fila.baseQuantity),
-            stock: Number(fila.ingredient.stock),
+            stock: Number(fila.ingredient.stock) * (['kg', 'L'].includes(fila.ingredient.unit) ? 1000 : 1),
+            isActive: fila.ingredient.isActive,
         }));
     }
 

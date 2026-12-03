@@ -64,6 +64,7 @@ export interface RecipeLine {
     ingredientName: string;
     baseQuantity: number;
     stock: number;
+    isActive?: boolean;
 }
 
 // Elecciones del cliente sobre una bebida (glosario: personalización).

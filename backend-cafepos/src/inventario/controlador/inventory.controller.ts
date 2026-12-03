@@ -1,31 +1,38 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
+﻿import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
 import { Roles } from '../../auth/decoradores/roles.decorator';
 import { UsuarioActual } from '../../auth/decoradores/usuario-actual.decorator';
-import { Rol } from '../../auth/dominio/usuario';
-import type { PayloadJwt } from '../../auth/dominio/usuario';
+import { Rol, type PayloadJwt } from '../../auth/dominio/usuario';
 import {
-    AdjustStockDto,
     MoveStockDto,
     RegisterEntryDto,
     RegisterWasteDto,
     SetMinStockDto,
 } from '../dto/inventory.dto';
+import {
+    InventoryQueryDto,
+    MovementsQueryDto,
+    InventoryAdjustmentDto,
+} from '../../panel/contrato/operacion.dto';
 import { InventoryService } from '../servicio/inventory.service';
+import { InventoryPanelService } from '../servicio/inventory-panel.service';
 
 @Controller('inventory')
 export class InventoryController {
-    constructor(private readonly service: InventoryService) {}
+    constructor(
+        private readonly service: InventoryService,
+        private readonly panel: InventoryPanelService,
+    ) {}
 
     @Roles(Rol.admin, Rol.staff)
     @Get()
-    list() {
-        return this.service.list();
+    list(@Query() q: InventoryQueryDto, @UsuarioActual() usuario: PayloadJwt) {
+        return this.panel.list(q, usuario);
     }
 
     @Roles(Rol.admin, Rol.staff)
     @Get('movements')
-    movements(@Query('idIngredient') idIngredient?: string) {
-        return this.service.listMovements(idIngredient ? Number(idIngredient) : undefined);
+    movements(@Query() q: MovementsQueryDto, @UsuarioActual() usuario: PayloadJwt) {
+        return this.panel.movements(q, usuario);
     }
 
     @Roles(Rol.admin, Rol.staff)
@@ -34,8 +41,6 @@ export class InventoryController {
         return this.service.registerEntry(dto, usuario.correo);
     }
 
-    // RN-25 a RN-28: consumo por pedido. Se expone como caso de uso
-    // independiente para que otros módulos puedan invocarlo.
     @Roles(Rol.admin, Rol.staff)
     @Post('consume')
     consume(@Body() dto: MoveStockDto, @UsuarioActual() usuario: PayloadJwt) {
@@ -48,7 +53,6 @@ export class InventoryController {
         return this.service.returnStock(dto, usuario.correo);
     }
 
-    // RN-47/RN-49: mínimos, mermas y ajustes son decisiones de la dueña.
     @Roles(Rol.admin)
     @Patch(':id/min-stock')
     setMinStock(@Param('id', ParseIntPipe) id: number, @Body() dto: SetMinStockDto) {
@@ -61,9 +65,9 @@ export class InventoryController {
         return this.service.registerWaste(dto, usuario.correo);
     }
 
-    @Roles(Rol.admin)
+    @Roles(Rol.admin, Rol.staff)
     @Post('adjustments')
-    adjustStock(@Body() dto: AdjustStockDto, @UsuarioActual() usuario: PayloadJwt) {
-        return this.service.adjustStock(dto, usuario.correo);
+    adjustStock(@Body() dto: InventoryAdjustmentDto, @UsuarioActual() usuario: PayloadJwt) {
+        return this.panel.adjust(dto, usuario);
     }
 }
