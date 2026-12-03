@@ -29,6 +29,7 @@ async function main() {
   await prisma.drinkType.deleteMany();
   await prisma.menuOption.deleteMany();
   await prisma.inventoryMovement.deleteMany();
+  await prisma.ingredientStock.deleteMany();
   await prisma.ingredient.deleteMany();
   await prisma.client.deleteMany();
   await prisma.product.deleteMany();
@@ -82,11 +83,42 @@ async function main() {
     ],
   });
 
+  await prisma.location.upsert({
+    where: { id: 1 },
+    update: {},
+    create: {
+      id: 1,
+      name: 'Sucursal Centro',
+      address: 'Av. Miguel Alemán 500, Centro',
+    },
+  });
+
+  await prisma.location.upsert({
+    where: { id: 2 },
+    update: {},
+    create: {
+      id: 2,
+      name: 'Sucursal Norte',
+      address: 'Blvd. Rodolfo Elías Calles 1200',
+    },
+  });
+
   await prisma.ingredient.createMany({
     data: [
-      { id: 1, name: 'Café molido', stock: 1000, minStock: 200 },
-      { id: 2, name: 'Leche', stock: 500, minStock: 100 },
-      { id: 3, name: 'Vaso', stock: 200, minStock: 50 },
+      { id: 1, name: 'Café molido', stock: 1000, minStock: 200, unit: 'g' },
+      { id: 2, name: 'Leche', stock: 500, minStock: 100, unit: 'ml' },
+      { id: 3, name: 'Vaso', stock: 200, minStock: 50, unit: 'pz' },
+    ],
+  });
+
+  await prisma.ingredientStock.createMany({
+    data: [
+      { idIngredient: 1, idLocation: 1, stock: 1000, minStock: 200 },
+      { idIngredient: 2, idLocation: 1, stock: 500, minStock: 100 },
+      { idIngredient: 3, idLocation: 1, stock: 200, minStock: 50 },
+      { idIngredient: 1, idLocation: 2, stock: 0, minStock: 0 },
+      { idIngredient: 2, idLocation: 2, stock: 0, minStock: 0 },
+      { idIngredient: 3, idLocation: 2, stock: 0, minStock: 0 },
     ],
   });
 
@@ -112,6 +144,7 @@ async function main() {
     data: {
       id: 1,
       idIngredient: 1,
+      idLocation: 1,
       movementType: 'ENTRY',
       quantity: 1000,
       balanceAfter: 1000,
@@ -126,8 +159,8 @@ async function main() {
     data: [
       { correo: 'karla@itson.mx', passwordHash, rol: 'client', idClient: 1 },
       { correo: 'ana@itson.mx', passwordHash, rol: 'client' },
-      { correo: 'barista@itson.mx', passwordHash, rol: 'staff' },
-      { correo: 'admin@itson.mx', passwordHash, rol: 'admin' },
+      { correo: 'barista@itson.mx', passwordHash, rol: 'staff', idLocation: 1 },
+      { correo: 'admin@itson.mx', passwordHash, rol: 'admin', idLocation: 1 },
     ],
   });
 

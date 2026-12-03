@@ -1,4 +1,4 @@
-﻿import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
+import { ForbiddenException, Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
 import { Roles } from '../../auth/decoradores/roles.decorator';
 import { UsuarioActual } from '../../auth/decoradores/usuario-actual.decorator';
 import { Rol, type PayloadJwt } from '../../auth/dominio/usuario';
@@ -16,12 +16,25 @@ import {
 import { InventoryService } from '../servicio/inventory.service';
 import { InventoryPanelService } from '../servicio/inventory-panel.service';
 
+import { InsumosService } from '../../insumos/insumos.service';
+
 @Controller('inventory')
 export class InventoryController {
     constructor(
         private readonly service: InventoryService,
         private readonly panel: InventoryPanelService,
+        private readonly insumos: InsumosService,
     ) {}
+
+    private async validarSucursalLegacy(usuario: PayloadJwt) {
+        const idLocation = await this.insumos.sucursalDe(usuario);
+
+        if (idLocation !== 1) {
+            throw new ForbiddenException(
+                'Esta operacion solo esta disponible para Sucursal Centro.',
+            );
+        }
+    }
 
     @Roles(Rol.admin, Rol.staff)
     @Get()
@@ -37,31 +50,36 @@ export class InventoryController {
 
     @Roles(Rol.admin, Rol.staff)
     @Post('entries')
-    entry(@Body() dto: RegisterEntryDto, @UsuarioActual() usuario: PayloadJwt) {
+    async entry(@Body() dto: RegisterEntryDto, @UsuarioActual() usuario: PayloadJwt) {
+        await this.validarSucursalLegacy(usuario);
         return this.service.registerEntry(dto, usuario.correo);
     }
 
     @Roles(Rol.admin, Rol.staff)
     @Post('consume')
-    consume(@Body() dto: MoveStockDto, @UsuarioActual() usuario: PayloadJwt) {
+    async consume(@Body() dto: MoveStockDto, @UsuarioActual() usuario: PayloadJwt) {
+        await this.validarSucursalLegacy(usuario);
         return this.service.consume(dto, usuario.correo);
     }
 
     @Roles(Rol.admin, Rol.staff)
     @Post('return')
-    returnStock(@Body() dto: MoveStockDto, @UsuarioActual() usuario: PayloadJwt) {
+    async returnStock(@Body() dto: MoveStockDto, @UsuarioActual() usuario: PayloadJwt) {
+        await this.validarSucursalLegacy(usuario);
         return this.service.returnStock(dto, usuario.correo);
     }
 
     @Roles(Rol.admin)
     @Patch(':id/min-stock')
-    setMinStock(@Param('id', ParseIntPipe) id: number, @Body() dto: SetMinStockDto) {
+    async setMinStock(@Param('id', ParseIntPipe) id: number, @Body() dto: SetMinStockDto, @UsuarioActual() usuario: PayloadJwt) {
+        await this.validarSucursalLegacy(usuario);
         return this.service.setMinStock(id, dto);
     }
 
     @Roles(Rol.admin)
     @Post('waste')
-    registerWaste(@Body() dto: RegisterWasteDto, @UsuarioActual() usuario: PayloadJwt) {
+    async registerWaste(@Body() dto: RegisterWasteDto, @UsuarioActual() usuario: PayloadJwt) {
+        await this.validarSucursalLegacy(usuario);
         return this.service.registerWaste(dto, usuario.correo);
     }
 

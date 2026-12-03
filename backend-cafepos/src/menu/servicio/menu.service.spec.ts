@@ -1,3 +1,4 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 // Casos de uso del panel sobre productos y recetas (avance 4).
 import type { MenuRepository } from '../dominio/menu.repository';
 import {
@@ -18,6 +19,7 @@ function crearRepo() {
     const recetas: Record<number, { idIngredient: number; baseQuantity: number }[]> = { 1: [{ idIngredient: 1, baseQuantity: 4 }] };
 
     const repo: Partial<MenuRepository> = {
+        locationExists: async (id) => [1, 2].includes(id),
         findAllTypes: async () => tipos,
         findDrinkType: async (id) => tipos.find((t) => t.id === id) ?? null,
         findFlavors: async () => sabores,
@@ -60,6 +62,26 @@ describe('MenuService · panel de productos', () => {
     it('lista productos con categoría, sabor y cuántas alcanzan', async () => {
         const [latte] = await service.listAdminProducts({});
         expect(latte).toMatchObject({ typeName: 'Matchas', flavorName: 'Natural', recipeIngredients: 1, availability: 'AVAILABLE', canMake: 25 });
+    });
+
+    it('rechaza una sucursal inexistente en el catalogo', async () => {
+        await expect(service.listCatalog(999))
+            .rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('rechaza un identificador invalido en el catalogo', async () => {
+        await expect(service.listCatalog(0))
+            .rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('rechaza una sucursal inexistente en el panel', async () => {
+        await expect(service.listAdminProducts({ idLocation: '999' }))
+            .rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('permite consultar una sucursal existente', async () => {
+        const menu = await service.listCatalog(2);
+        expect(menu.beverages).toHaveLength(1);
     });
 
     it('crea un producto activo con su receta (RN-03)', async () => {

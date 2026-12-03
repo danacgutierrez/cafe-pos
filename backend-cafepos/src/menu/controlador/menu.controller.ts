@@ -27,14 +27,16 @@ import {
 } from '../dto/menu.dto';
 import { MenuService } from '../servicio/menu.service';
 
+import { LocationQueryDto } from '../../panel/contrato/operacion.dto';
+
 @Controller('menu')
 export class MenuController {
     constructor(private readonly service: MenuService) {}
 
     @Publico()
     @Get()
-    listCatalog() {
-        return this.service.listCatalog();
+    listCatalog(@Query() q: LocationQueryDto) {
+        return this.service.listCatalog(Number(q.idLocation ?? 1));
     }
 
     @Publico()

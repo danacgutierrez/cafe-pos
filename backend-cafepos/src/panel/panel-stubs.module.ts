@@ -24,7 +24,7 @@ import {
     PersonalStubController,
     ReportesStubController,
 } from './stubs/administracion.stub';
-import { MenuOverrideStubController, UploadsStubController } from './stubs/catalogo.stub';
+import { UploadsStubController } from './stubs/catalogo.stub';
 import {
     ClientesStubController,
     OrdenesOverrideStubController,
@@ -54,7 +54,7 @@ export class PanelStubsAntesModule {
                 AuthYoStubController,
                 OrdenesOverrideStubController,
                 PagosOverrideStubController,
-                MenuOverrideStubController,
+
             ],
         };
     }
