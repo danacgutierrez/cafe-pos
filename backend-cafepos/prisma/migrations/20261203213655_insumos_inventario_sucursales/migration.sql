@@ -74,3 +74,11 @@ WHERE `rol` IN ('admin', 'staff');
 UPDATE `inventory_movements`
 SET `idLocation` = 1
 WHERE `idLocation` IS NULL;
+
+-- Estas tablas se crearon antes que locations. La sucursal 1 debe existir
+-- antes de validar las órdenes históricas que reciben idLocation = 1.
+ALTER TABLE `orders` ADD CONSTRAINT `orders_idLocation_fkey`
+    FOREIGN KEY (`idLocation`) REFERENCES `locations`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE `audit_log` ADD CONSTRAINT `audit_log_idLocation_fkey`
+    FOREIGN KEY (`idLocation`) REFERENCES `locations`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;

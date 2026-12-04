@@ -16,8 +16,8 @@ ALTER TABLE `orders`
     ADD COLUMN `rejectedBy` VARCHAR(100) NULL;
 CREATE INDEX `orders_idLocation_idx` ON `orders`(`idLocation`);
 CREATE INDEX `orders_createdAt_idx` ON `orders`(`createdAt`);
-ALTER TABLE `orders` ADD CONSTRAINT `orders_idLocation_fkey`
-    FOREIGN KEY (`idLocation`) REFERENCES `locations`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+-- La FK a locations se agrega después de crear y poblar las sucursales
+-- en 20261203213655_insumos_inventario_sucursales.
 
 -- Cada transición de estado deja una fila inmutable (RN-49/RN-50).
 CREATE TABLE `order_status_history` (
@@ -53,5 +53,4 @@ CREATE TABLE `audit_log` (
     INDEX `audit_log_at_idx` (`at`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-ALTER TABLE `audit_log` ADD CONSTRAINT `audit_log_idLocation_fkey`
-    FOREIGN KEY (`idLocation`) REFERENCES `locations`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+-- La FK de audit_log también requiere la migración de sucursales posterior.

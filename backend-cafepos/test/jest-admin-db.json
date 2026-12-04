@@ -1,0 +1,9 @@
+{
+  "rootDir": "..",
+  "testEnvironment": "node",
+  "testMatch": ["<rootDir>/test/admin-db.e2e-spec.ts"],
+  "transform": { "^.+\\.ts$": "ts-jest" },
+  "moduleNameMapper": { "^(\\.{1,2}/.*)\\.js$": "$1" },
+  "setupFiles": ["<rootDir>/test/admin-db.setup.cjs"],
+  "testTimeout": 30000
+}
