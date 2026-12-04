@@ -107,3 +107,28 @@ Las pruebas usan repositorios simulados: verifican cálculo, fracciones,
 insumos inactivos, merma del panel, límites de consulta UTC, permisos HTTP,
 tokens inválidos/revocados, validación y coincidencia JSON/CSV sin requerir base.
 No sustituyen una comprobación contra una instancia real de la base de datos.
+
+### Resultado de verificación · 2026-12-04
+
+- Reportes (HU A7 y A8): **93 pruebas aprobadas**, 4 suites, sin fallos.
+- Backend completo: **205 pruebas aprobadas**, 15 suites, sin fallos.
+- `npm run build`: compilación correcta.
+- Servicio `reportes.service.ts`: **100 % de líneas y ramas** cubiertas por las
+  pruebas de ambas historias. Controlador y adaptador de reportes: 100 % de líneas.
+
+Se reforzaron los casos de merma sin doble conteo, compras y correcciones sin
+consumo falso, agrupación de insumos por id, redondeo al final, reportes actualizados
+en consultas posteriores, propagación de fallos de lectura y protección CSV sin
+alterar los nombres del JSON. También se verificaron por HTTP los casos vacíos,
+merma del panel, coherencia JSON/CSV, sucursal inexistente o no asignada y filtros
+repetidos/arreglos, además de los controles de sesión y rol existentes.
+
+Para repetir la medición:
+
+```powershell
+npm test -- --runInBand reportes --coverage --collectCoverageFrom=reportes/**/*.ts --coverageDirectory=coverage/hu8
+```
+
+El HTML de cobertura queda en `coverage/hu8/lcov-report/index.html`. Estas
+ejecuciones usaron dependencias de persistencia simuladas, no una base real;
+no se insertaron, modificaron ni borraron datos del negocio.

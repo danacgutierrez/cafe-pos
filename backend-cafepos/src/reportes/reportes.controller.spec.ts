@@ -14,7 +14,7 @@ import { REPORTES_REPOSITORY } from './dominio/reportes.repository';
 import { ReportesController } from './reportes.controller';
 import { ReportesService } from './reportes.service';
 
-describe('HU A7 · reportes vía HTTP', () => {
+describe('HU A7 y A8 · reportes vía HTTP', () => {
     let app: INestApplication;
     let jwt: JwtService;
     const repo = {
@@ -24,6 +24,7 @@ describe('HU A7 · reportes vía HTTP', () => {
         id: i + 1, correo: `${rol}@cafe.test`, rol, isActive: true, tokenVersion: 0,
     }));
     const bandera = process.env.PANEL_STUBS;
+    const secreto = process.env.JWT_SECRET;
 
     beforeAll(async () => {
         process.env.JWT_SECRET = 'pruebas-reportes-no-produccion';
@@ -56,6 +57,8 @@ describe('HU A7 · reportes vía HTTP', () => {
         await app.close();
         if (bandera === undefined) delete process.env.PANEL_STUBS;
         else process.env.PANEL_STUBS = bandera;
+        if (secreto === undefined) delete process.env.JWT_SECRET;
+        else process.env.JWT_SECRET = secreto;
     });
     const auth = (id = 1, extra = {}) => `Bearer ${jwt.sign({ sub: id, correo: cuentas[id - 1].correo, rol: cuentas[id - 1].rol, tokenVersion: 0, ...extra })}`;
 
@@ -64,6 +67,7 @@ describe('HU A7 · reportes vía HTTP', () => {
         for (const id of [2, 3]) await request(app.getHttpServer()).get(url).set('Authorization', auth(id)).expect(403);
         await request(app.getHttpServer()).get(url).set('Authorization', auth(1, { exp: 1 })).expect(401);
         expect(repo.ordenes).not.toHaveBeenCalled();
+        expect(repo.movimientos).not.toHaveBeenCalled();
     });
 
     it('devuelve el contrato envuelto, con días vacíos y sucursal solicitada', async () => {
@@ -167,7 +171,51 @@ describe('HU A7 · reportes vía HTTP', () => {
     });
 
     it.each(['from=2026-12-01&from=2026-12-02', 'idLocation[]=1', 'idLocation=9007199254740992'])('rechaza filtros repetidos, arreglos o IDs inseguros: %s', async query => {
-        await request(app.getHttpServer()).get(`/reports/sales?${query}`).set('Authorization', auth()).expect(400);
+        for (const url of [`/reports/sales?${query}`, `/reports/inventory?${query}`, `/reports/export?type=inventory&${query}`]) {
+            await request(app.getHttpServer()).get(url).set('Authorization', auth()).expect(400);
+        }
         expect(repo.ordenes).not.toHaveBeenCalled();
+        expect(repo.movimientos).not.toHaveBeenCalled();
+    });
+
+    it.each(['/reports/inventory', '/reports/export?type=inventory'])('HU A8 no consulta movimientos de una sucursal inexistente en %s', async url => {
+        repo.existeSucursal.mockResolvedValue(false);
+        await request(app.getHttpServer()).get(`${url}${url.includes('?') ? '&' : '?'}idLocation=999`).set('Authorization', auth()).expect(404);
+        expect(repo.movimientos).not.toHaveBeenCalled();
+    });
+
+    it.each(['/reports/inventory', '/reports/export?type=inventory'])('HU A8 exige sucursal y permite elegirla explícitamente en %s', async url => {
+        repo.cuentaDelUsuario.mockResolvedValue({ idLocation: null, rol: Rol.admin, isActive: true });
+        await request(app.getHttpServer()).get(url).set('Authorization', auth()).expect(403);
+        expect(repo.movimientos).not.toHaveBeenCalled();
+        await request(app.getHttpServer()).get(`${url}${url.includes('?') ? '&' : '?'}idLocation=2`).set('Authorization', auth()).expect(200);
+        expect(repo.movimientos.mock.calls[0][0]).toBe(2);
+    });
+
+    it('HU A8 mantiene el contrato vacío y exporta solo encabezados sin JSON', async () => {
+        const json = await request(app.getHttpServer()).get('/reports/inventory?from=2026-12-03&to=2026-12-03').set('Authorization', auth()).expect(200);
+        expect(json.body.data).toEqual({ from: '2026-12-03', to: '2026-12-03', idLocation: 1,
+            consumption: [], waste: [], adjustments: { count: 0, totalIn: 0, totalOut: 0 } });
+        const csv = await request(app.getHttpServer()).get('/reports/export?type=inventory&from=2026-12-03&to=2026-12-03').set('Authorization', auth()).expect(200);
+        expect(csv.text).toBe('\ufeffinsumo,unidad,consumo');
+        expect(csv.headers['content-type']).toContain('text/csv');
+    });
+
+    it('HU A8 responde consumo, merma del panel y ajustes con las mismas cantidades en CSV', async () => {
+        const base = { idIngredient: 1, ingredient: { name: 'Café', unit: 'kg' }, reason: null };
+        repo.movimientos.mockResolvedValue([
+            { ...base, movementType: 'SALE', quantity: -0.125 },
+            { ...base, movementType: 'SALE', quantity: -0.2 },
+            { ...base, movementType: 'ADJUSTMENT', reason: 'WASTE', quantity: -0.05 },
+            { ...base, movementType: 'ENTRY', quantity: 5 },
+            { ...base, movementType: 'RETURN', quantity: 0.1 },
+        ]);
+        const query = 'from=2026-12-01&to=2026-12-03';
+        const json = await request(app.getHttpServer()).get(`/reports/inventory?${query}`).set('Authorization', auth()).expect(200);
+        expect(json.body.data.consumption).toEqual([{ idIngredient: 1, name: 'Café', unit: 'kg', consumed: 0.325 }]);
+        expect(json.body.data.waste).toEqual([{ idIngredient: 1, name: 'Café', unit: 'kg', quantity: 0.05 }]);
+        expect(json.body.data.adjustments).toEqual({ count: 3, totalIn: 5.1, totalOut: 0.05 });
+        const csv = await request(app.getHttpServer()).get(`/reports/export?type=inventory&${query}`).set('Authorization', auth()).expect(200);
+        expect(csv.text).toBe('\ufeffinsumo,unidad,consumo\r\nCafé,kg,0.325');
     });
 });

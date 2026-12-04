@@ -102,4 +102,71 @@ describe('HU A8 · reportes de inventario', () => {
         const csv = await service.exportarInventario(filtros, usuario);
         expect(csv).toBe('\ufeffinsumo,unidad,consumo\r\n"Té, ""verde""\r\norgánico",kg,0.125\r\n\'=1+1,g,0.001');
     });
+
+    it('cuenta una merma una sola vez aunque su tipo y motivo sean WASTE', async () => {
+        repo.movimientos.mockResolvedValue([movimiento({ movementType: 'WASTE', reason: 'WASTE', quantity: -2 })]);
+        const r = await service.inventario(filtros, usuario);
+        expect(r.consumption).toEqual([]);
+        expect(r.waste[0].quantity).toBe(2);
+        expect(r.adjustments).toEqual({ count: 1, totalIn: 0, totalOut: 2 });
+    });
+
+    it('no interpreta una compra ni una corrección como consumo o merma', async () => {
+        repo.movimientos.mockResolvedValue([
+            movimiento({ movementType: 'ADJUSTMENT', reason: 'PURCHASE', quantity: 10 }),
+            movimiento({ movementType: 'ADJUSTMENT', reason: 'COUNT_CORRECTION', quantity: -3 }),
+        ]);
+        expect(await service.inventario(filtros, usuario)).toMatchObject({
+            consumption: [], waste: [], adjustments: { count: 2, totalIn: 10, totalOut: 3 },
+        });
+    });
+
+    it('agrupa por identificador, no por nombre o unidad del insumo', async () => {
+        repo.movimientos.mockResolvedValue([
+            movimiento({ idIngredient: 1, quantity: -2 }),
+            movimiento({ idIngredient: 2, quantity: -3 }),
+        ]);
+        const r = await service.inventario(filtros, usuario);
+        expect(r.consumption.map(f => [f.idIngredient, f.consumed])).toEqual([[2, 3], [1, 2]]);
+    });
+
+    it('acumula fracciones antes de redondear el total a milésimas', async () => {
+        repo.movimientos.mockResolvedValue([
+            movimiento({ quantity: -0.0004 }), movimiento({ quantity: -0.0004 }),
+            movimiento({ quantity: -0.0004 }),
+        ]);
+        expect((await service.inventario(filtros, usuario)).consumption[0].consumed).toBe(0.001);
+    });
+
+    it.each([
+        ['=SUM(1)', "'=SUM(1)"], ['+1', "'+1"], ['-1', "'-1"],
+        ['@SUM(1)', "'@SUM(1)"], ['  =1', "'  =1"], ['Café', 'Café'],
+    ])('protege el nombre %s al exportar sin alterar el JSON', async (name, esperado) => {
+        repo.movimientos.mockResolvedValue([movimiento({ ingredient: { name, unit: 'kg' } })]);
+        expect((await service.inventario(filtros, usuario)).consumption[0].name).toBe(name);
+        expect(await service.exportarInventario(filtros, usuario)).toBe(`\ufeffinsumo,unidad,consumo\r\n${esperado},kg,0.125`);
+    });
+
+    it('repite la consulta y refleja nuevos movimientos sin guardar un reporte obsoleto', async () => {
+        repo.movimientos.mockResolvedValueOnce([movimiento()]).mockResolvedValueOnce([movimiento(), movimiento()]);
+        expect((await service.inventario(filtros, usuario)).consumption[0].consumed).toBe(0.125);
+        expect((await service.inventario(filtros, usuario)).consumption[0].consumed).toBe(0.25);
+    });
+
+    it('no oculta un fallo de lectura como si el historial estuviera vacío', async () => {
+        const error = new Error('Fallo de lectura simulado');
+        repo.movimientos.mockRejectedValue(error);
+        await expect(service.inventario(filtros, usuario)).rejects.toBe(error);
+        await expect(service.exportarInventario(filtros, usuario)).rejects.toBe(error);
+    });
+
+    it('resuelve from o to individualmente y acepta un periodo de un solo día', async () => {
+        jest.useFakeTimers().setSystemTime(new Date('2026-12-04T00:30:00Z'));
+        try {
+            expect(await service.inventario({ from: '2026-12-01' }, usuario)).toMatchObject({ from: '2026-12-01', to: '2026-12-04' });
+            expect(await service.inventario({ to: '2026-03-01' }, usuario)).toMatchObject({ from: '2026-02-23', to: '2026-03-01' });
+            await service.inventario({ from: '2026-12-03', to: '2026-12-03' }, usuario);
+            expect(repo.movimientos).toHaveBeenLastCalledWith(1, new Date('2026-12-03T00:00:00Z'), new Date('2026-12-04T00:00:00Z'));
+        } finally { jest.useRealTimers(); }
+    });
 });
