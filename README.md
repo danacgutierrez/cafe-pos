@@ -71,3 +71,24 @@ Ejecutar las pruebas automatizadas (Node.js 24):
 
 Los archivos `.env` locales no deben subirse al repositorio.
 El archivo `.env.example` sirve como plantilla de configuración.
+
+
+PANEL ADMINISTRATIVO (staff y administradores):
+
+El panel es una tercera aplicación, en Angular, en la carpeta `admin-cafepos`.
+
+1. Arranca el backend. Mientras haya endpoints en stub, pon `PANEL_STUBS=true`
+   en `backend-cafepos/.env`.
+
+2. Instala y arranca el panel:
+
+   cd admin-cafepos
+   npm install
+   npm start
+
+3. Abrir http://localhost:5174/ y entrar con `admin@itson.mx` o
+   `barista@itson.mx` (contraseña `cafeteria2026`).
+
+La URL del backend se cambia en `admin-cafepos/src/app/config.ts` (`API_URL`).
+Detalles, roles y atajos: `admin-cafepos/README.md`. Mapa de pantallas y
+tabla de casos de uso: `admin-cafepos/MAPA-DE-PANTALLAS.md`.

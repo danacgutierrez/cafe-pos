@@ -6,10 +6,10 @@ contra estas rutas desde hoy; el back las va haciendo reales una por una sin que
 front tenga que cambiar nada.
 
 - Tipos de respuesta: `backend-cafepos/src/panel/contrato/respuestas.ts`
-  (copia en `admin-cafepos/src/compartido/api/tipos-panel.ts`).
+  (copia en `admin-cafepos/src/app/modelos/panel.ts`).
 - Cuerpos y filtros con sus validaciones: `backend-cafepos/src/panel/contrato/*.dto.ts`
   y, para lo que ya es real, el DTO del módulo (`menu/dto/menu.dto.ts`).
-- Funciones del front: `admin-cafepos/src/compartido/api/servicios.ts`.
+- Funciones del front (Angular): `admin-cafepos/src/app/servicios/*-api.ts`.
 - Ejemplos para REST Client: `backend-cafepos/peticiones-panel.http`.
 - Swagger: con el backend corriendo, `http://localhost:3000/docs` muestra los cuerpos.
 
@@ -20,7 +20,7 @@ salvo las exportaciones CSV. Los errores tienen la forma de siempre:
 ## Cómo trabajar en paralelo
 
 **Front:** en `backend-cafepos/.env` pon `PANEL_STUBS=true`, arranca el backend
-(`npm run start:dev`) y el panel (`admin-cafepos`, `npm run dev`, puerto 5174). Las rutas de abajo responden con datos de ejemplo en memoria
+(`npm run start:dev`) y el panel (`admin-cafepos`, `npm start`, Angular, puerto 5174). Las rutas de abajo responden con datos de ejemplo en memoria
 (se reinician al reiniciar el servidor). Entra con las cuentas del seed:
 
 | Cuenta | Contraseña | Rol | Sucursal en los stubs |

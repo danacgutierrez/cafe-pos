@@ -1,6 +1,6 @@
 // Contrato del panel de staff y administración: la forma de lo que
 // responde cada endpoint. El frontend tiene una copia en
-// frontend-cafepos/src/compartido/api/tipos-panel.ts: si cambias algo
+// admin-cafepos/src/app/modelos/panel.ts: si cambias algo
 // aquí, cámbialo allá también.
 //
 // Todas las respuestas llegan dentro del sobre { data, meta } que pone
