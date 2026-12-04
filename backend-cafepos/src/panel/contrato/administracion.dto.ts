@@ -1,7 +1,9 @@
 // Entradas de la zona Administración del panel (solo admin): insumos,
 // productos y recetas, personal, historial y reportes.
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
     IsBoolean,
+    IsByteLength,
     IsDateString,
     IsEmail,
     IsIn,
@@ -12,6 +14,8 @@ import {
     IsPositive,
     IsString,
     Length,
+    Matches,
+    MaxLength,
     Min,
 } from 'class-validator';
 
@@ -97,15 +101,18 @@ export class CreateStaffDto {
     name!: string;
 
     @IsEmail({}, { message: 'el correo no tiene un formato valido' })
+    @MaxLength(160)
     email!: string;
 
     @IsString()
     @Length(7, 20)
+    @Matches(/^(?=.*\d)[0-9+()\s-]+$/, { message: 'phone debe ser un teléfono válido' })
     phone!: string;
 
     // La persona la cambia en su primer acceso (PATCH /auth/password).
     @IsString()
     @Length(8, 72)
+    @IsByteLength(8, 72, { message: 'temporaryPassword debe tener entre 8 y 72 bytes' })
     temporaryPassword!: string;
 
     @IsOptional()
@@ -122,11 +129,13 @@ export class UpdateStaffDto {
 
     @IsOptional()
     @IsEmail()
+    @MaxLength(160)
     email?: string;
 
     @IsOptional()
     @IsString()
     @Length(7, 20)
+    @Matches(/^(?=.*\d)[0-9+()\s-]+$/, { message: 'phone debe ser un teléfono válido' })
     phone?: string;
 }
 
@@ -169,20 +178,26 @@ export class AuditQueryDto {
 
 export class ReportQueryDto {
     // Rango inclusivo YYYY-MM-DD. Sin valores: los últimos 7 días.
+    @ApiPropertyOptional({ example: '2026-12-01', description: 'Primer día inclusivo (UTC), formato YYYY-MM-DD. Máximo 366 días.' })
     @IsOptional()
-    @IsDateString()
+    @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'from debe tener formato YYYY-MM-DD' })
+    @IsDateString({ strict: true })
     from?: string;
 
+    @ApiPropertyOptional({ example: '2026-12-03', description: 'Último día inclusivo (UTC). Por defecto, hoy.' })
     @IsOptional()
-    @IsDateString()
+    @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'to debe tener formato YYYY-MM-DD' })
+    @IsDateString({ strict: true })
     to?: string;
 
+    @ApiPropertyOptional({ example: '1', description: 'Sucursal; por defecto la asignada al administrador.' })
     @IsOptional()
-    @IsNumberString()
+    @Matches(/^[1-9]\d*$/, { message: 'idLocation debe ser un entero positivo' })
     idLocation?: string;
 }
 
 export class ReportExportQueryDto extends ReportQueryDto {
+    @ApiProperty({ enum: TIPOS_REPORTE, description: 'sales: ventas diarias (HU 7). inventory: consumo por insumo (HU 8). Ambos consultan el historial real.' })
     @IsIn(TIPOS_REPORTE)
     type!: (typeof TIPOS_REPORTE)[number];
 }

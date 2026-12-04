@@ -196,14 +196,15 @@ se ve en el menú del portal del cliente. Requiere las migraciones
   `/uploads/...`; devuelve una URL absoluta. El formulario también acepta pegar
   una URL de imagen.
 
-### Personal (admin)
+### Personal (admin) · REAL
 
 | Método y ruta | Roles | Entrada | Respuesta | Estado |
 | --- | --- | --- | --- | --- |
-| `GET /staff` | A | `?status&q&idLocation` | `StaffMember[]` | Stub |
-| `POST /staff` | A | `{ name, email, phone, temporaryPassword, isActive? }` | `StaffMember` (201) | Stub |
-| `PATCH /staff/:id` | A | `{ name?, email?, phone? }` | `StaffMember` | Stub |
-| `PATCH /staff/:id/active` | A | `{ isActive }` | `StaffMember` | Stub |
+| `GET /staff` | A | `?status&q&idLocation` | `StaffMember[]` | Real |
+| `GET /staff/:id` | A | — | `StaffMember` | Real |
+| `POST /staff` | A | `{ name, email, phone, temporaryPassword, isActive? }` | `StaffMember` (201) | Real |
+| `PATCH /staff/:id` | A | `{ name?, email?, phone? }` | `StaffMember` | Real |
+| `PATCH /staff/:id/active` | A | `{ isActive }` | `StaffMember` | Real |
 
 - Rol y sucursal no se mandan: son `staff` y la sucursal del admin.
 - Correo repetido: **409**. Desactivar tu propia cuenta: **409**.
@@ -214,14 +215,32 @@ se ve en el menú del portal del cliente. Requiere las migraciones
 | --- | --- | --- | --- | --- |
 | `GET /audit-log` | A | `?module&from&to&idUser&q&idLocation&page&pageSize` | `Pagina<AuditEntry>` | Real |
 | `GET /audit-log/export` | A | mismos filtros | CSV | Real |
-| `GET /reports/sales` | A | `?from&to&idLocation` | `SalesReport` | Stub |
-| `GET /reports/inventory` | A | `?from&to&idLocation` | `InventoryReport` | Stub |
-| `GET /reports/export` | A | `?type=sales\|inventory&from&to&idLocation` | CSV | Stub |
+| `GET /reports/sales` | A | `?from&to&idLocation` | `SalesReport` | Real |
+| `GET /reports/inventory` | A | `?from&to&idLocation` | `InventoryReport` | Real |
+| `GET /reports/export` | A | `?type=sales\|inventory&from&to&idLocation` | CSV | Real |
 
 - `module`: `ORDERS`, `INVENTORY`, `CATALOG`, `STAFF`. Fechas `YYYY-MM-DD`.
 - Sin `from`/`to` los reportes usan los últimos 7 días. `from` > `to`: **400**.
-- Los números de ventas del stub mezclan las órdenes de ejemplo con un historial
-  sintético para que las gráficas tengan datos.
+- Ventas reales con o sin `PANEL_STUBS`: órdenes cubiertas por pagos aprobados,
+  excluyendo canceladas/rechazadas. Se usa `orders.total` congelado, nunca el precio
+  actual del catálogo. Periodos por `createdAt`, fechas inclusivas en UTC, máximo
+  366 días. Los días sin ventas aparecen con ceros.
+- `salesChangePct` compara con el periodo anterior de la misma duración; es `null`
+  si aquel periodo no tiene ventas. Pagos pendientes, rechazados y reembolsados no
+  suman ventas. Varios pagos no multiplican una orden; sobrepagos se limitan al total.
+- CSV de ventas: BOM UTF-8, columnas `fecha,ventas,ordenes`, sin sobre JSON y con los
+  mismos filtros y reglas del reporte. No modifica registros históricos.
+- Detalles y decisiones de cálculo: `backend-cafepos/REPORTES-ORDENES.md`.
+- Inventario real con o sin `PANEL_STUBS`: historial de movimientos por sucursal,
+  fechas inclusivas UTC y máximo 366 días. Incluye insumos desactivados; no modifica
+  ni elimina movimientos (RN-30, RN-50).
+- `consumption`: salidas `SALE` agrupadas por insumo. `waste`: salidas `WASTE` y
+  ajustes `ADJUSTMENT` con motivo `WASTE`. `adjustments`: cantidad y entradas/salidas
+  de todos los movimientos distintos de `SALE`, como en el contrato original.
+- CSV de inventario: BOM UTF-8, columnas `insumo,unidad,consumo`, mismo consumo y
+  filtros del JSON; conserva hasta tres decimales. Las existencias actuales,
+  alertas, cobertura y sugerencias se consultan en `GET /inventory` (RN-32–34).
+- Detalles y ejemplos: `backend-cafepos/REPORTES-INVENTARIO.md`.
 
 ## Lo que el backend real tiene que agregar (y el stub solo simula)
 
@@ -234,11 +253,11 @@ Ya implementado en este avance:
   insumos y productos.
 - Órdenes reales (listado, detalle, cambio de estado, rechazo y llegada), recetas
   por tamaño, imágenes en `uploads/` e historial (`GET /audit-log`).
+- Gestión real de personal (`/staff`), invalidación inmediata de tokens al desactivar staff y rechazo de cuentas desactivadas en `POST /auth/login`.
 
 Pendiente:
 
 - Descontar inventario por receta al vender en caja y al pasar pedidos de app a preparación.
 - Revertir puntos y monedero al rechazar.
-- Invalidar los tokens de un staff desactivado.
-- Hacer reales las rutas de personal, reportes, dashboard, notificaciones, sesión
+- Hacer reales las rutas de dashboard, notificaciones, sesión
   y sucursales que siguen en stub.

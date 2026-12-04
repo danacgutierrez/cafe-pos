@@ -369,3 +369,26 @@ Authorization: Bearer {{admin}}
 ### Exportar reporte de ventas (CSV)
 GET {{host}}/reports/export?type=sales
 Authorization: Bearer {{admin}}
+
+### HU A8: reporte real de inventario por sucursal (con o sin PANEL_STUBS)
+GET {{host}}/reports/inventory?from=2026-12-01&to=2026-12-03&idLocation=1
+Authorization: Bearer {{admin}}
+
+### HU A8: exportar el mismo consumo como CSV
+GET {{host}}/reports/export?type=inventory&from=2026-12-01&to=2026-12-03&idLocation=1
+Authorization: Bearer {{admin}}
+
+### HU A8: últimos siete días, sucursal del administrador
+GET {{host}}/reports/inventory
+Authorization: Bearer {{admin}}
+
+### HU A8: acceso sin sesión -> 401
+GET {{host}}/reports/inventory
+
+### HU A8: fecha final anterior a la inicial -> 400
+GET {{host}}/reports/inventory?from=2026-12-03&to=2026-12-01
+Authorization: Bearer {{admin}}
+
+### HU A8: existencias, alertas, cobertura y sugerencia (endpoint existente)
+GET {{host}}/inventory?idLocation=1
+Authorization: Bearer {{admin}}

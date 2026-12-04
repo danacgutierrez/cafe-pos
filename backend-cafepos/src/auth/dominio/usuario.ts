@@ -15,6 +15,13 @@ export interface Usuario {
   passwordHash: string;
   rol: Rol;
   idClient: number | null; // cliente de la cafeteria al que pertenece; null si es personal
+  idLocation?: number | null;
+  name?: string | null;
+  phone?: string | null;
+  isActive?: boolean;
+  lastLoginAt?: Date | null;
+  mustChangePassword?: boolean;
+  tokenVersion?: number;
   creadoEn: Date;
 }
 
@@ -28,4 +35,5 @@ export interface PayloadJwt {
   correo: string;
   rol: Rol;
   idClient: number | null;
+  tokenVersion?: number;
 }

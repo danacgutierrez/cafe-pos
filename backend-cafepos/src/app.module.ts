@@ -1,4 +1,5 @@
 import { InsumosModule } from './insumos/insumos.module';
+import { PersonalModule } from './personal/personal.module';
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -15,6 +16,7 @@ import { RewardsModule } from './recompensas/modulo/rewards.module';
 import { StatusModule } from './estados/modulo/status.module';
 import { AuditoriaModule } from './auditoria/auditoria.module';
 import { UploadsModule } from './uploads/uploads.module';
+import { ReportesModule } from './reportes/reportes.module';
 import { PanelStubsAntesModule, PanelStubsDespuesModule } from './panel/panel-stubs.module';
 
 @Module({
@@ -29,11 +31,13 @@ import { PanelStubsAntesModule, PanelStubsDespuesModule } from './panel/panel-st
     MenuModule,
     InventoryModule,
     InsumosModule,
+    PersonalModule,
     PaymentsModule,
     RewardsModule,
     StatusModule,
     AuditoriaModule,
     UploadsModule,
+    ReportesModule,
     PrismaModule,
     // Rutas nuevas del panel (solo con PANEL_STUBS=true). Va AL FINAL.
     PanelStubsDespuesModule.registrar(),

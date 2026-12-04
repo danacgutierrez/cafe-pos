@@ -161,8 +161,22 @@ async function main() {
     data: [
       { correo: 'karla@itson.mx', passwordHash, rol: 'client', idClient: 1 },
       { correo: 'ana@itson.mx', passwordHash, rol: 'client' },
-      { correo: 'barista@itson.mx', passwordHash, rol: 'staff', idLocation: 1 },
-      { correo: 'admin@itson.mx', passwordHash, rol: 'admin', idLocation: 1 },
+      {
+        correo: 'barista@itson.mx',
+        name: 'Ana Torres',
+        phone: '6441000002',
+        passwordHash,
+        rol: 'staff',
+        idLocation: 1,
+      },
+      {
+        correo: 'admin@itson.mx',
+        name: 'Luis Pérez',
+        phone: '6441000001',
+        passwordHash,
+        rol: 'admin',
+        idLocation: 1,
+      },
     ],
   });
 

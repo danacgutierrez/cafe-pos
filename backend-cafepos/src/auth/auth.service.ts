@@ -74,6 +74,10 @@ export class AuthService {
     if (!usuario) throw generico;
     // compare() no "descifra": vuelve a calcular el hash y lo compara.
     if (!(await bcrypt.compare(dto.password, usuario.passwordHash))) throw generico;
+    if (usuario.isActive === false) {
+      throw new UnauthorizedException('Tu cuenta está desactivada. Contacta al administrador.');
+    }
+    await this.repo.registrarAcceso?.(usuario.id);
     return this.firmar(usuario);
   }
 
@@ -84,6 +88,7 @@ export class AuthService {
       correo: usuario.correo,
       rol: usuario.rol,
       idClient: usuario.idClient,
+      tokenVersion: usuario.tokenVersion ?? 0,
     };
     return {
       access_token: await this.jwt.signAsync(payload), // header.payload.firma

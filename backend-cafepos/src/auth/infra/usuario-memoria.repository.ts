@@ -32,6 +32,17 @@ export class UsuarioMemoriaRepository implements UsuarioRepository {
     return [...this.datos.values()].find((u) => u.correo === buscado) ?? null;
   }
 
+  async buscarPorId(id: number): Promise<Usuario | null> {
+    return this.datos.get(id) ?? null;
+  }
+
+  async registrarAcceso(id: number): Promise<void> {
+    const usuario = this.datos.get(id);
+    if (usuario) {
+      usuario.lastLoginAt = new Date();
+    }
+  }
+
   async guardar(nuevo: NuevoUsuario): Promise<Usuario> {
     const usuario: Usuario = {
       ...nuevo,

@@ -20,10 +20,6 @@ import { DynamicModule, Module } from '@nestjs/common';
 import { MenuModule } from '../menu/modulo/menu.module';
 import { PaymentsModule } from '../pagos/modulo/payments.module';
 import {
-    PersonalStubController,
-    ReportesStubController,
-} from './stubs/administracion.stub';
-import {
     ClientesStubController,
     OrdenesStubController,
     PagosOverrideStubController,
@@ -70,8 +66,6 @@ export class PanelStubsDespuesModule {
                 OrdenesStubController,
                 ClientesStubController,
 
-                PersonalStubController,
-                ReportesStubController,
             ],
         };
     }

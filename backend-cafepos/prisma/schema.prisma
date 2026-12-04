@@ -115,15 +115,21 @@ model OrderDetail {
 }
 
 model Usuario {
-  idLocation   Int?
-  location     Location? @relation(fields: [idLocation], references: [id])
-  id           Int       @id @default(autoincrement())
-  correo       String    @unique @db.VarChar(160)
-  passwordHash String    @db.VarChar(72)
-  rol          String    @default("client") @db.VarChar(20)
-  creadoEn     DateTime  @default(now())
-  idClient     Int?      @unique
-  client       Client?   @relation(fields: [idClient], references: [id])
+  idLocation         Int?
+  location           Location? @relation(fields: [idLocation], references: [id])
+  id                 Int       @id @default(autoincrement())
+  correo             String    @unique @db.VarChar(160)
+  passwordHash       String    @db.VarChar(72)
+  rol                String    @default("client") @db.VarChar(20)
+  name               String?   @db.VarChar(120)
+  phone              String?   @db.VarChar(20)
+  isActive           Boolean   @default(true)
+  lastLoginAt        DateTime?
+  mustChangePassword Boolean   @default(false)
+  tokenVersion       Int       @default(0)
+  creadoEn           DateTime  @default(now())
+  idClient           Int?      @unique
+  client             Client?   @relation(fields: [idClient], references: [id])
 
   @@map("usuarios")
 }

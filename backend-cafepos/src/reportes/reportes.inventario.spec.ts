@@ -1,0 +1,105 @@
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { Rol, type PayloadJwt } from '../auth/dominio/usuario';
+import type { MovimientoParaReporte } from './dominio/reportes.repository';
+import { ReportesService } from './reportes.service';
+
+const usuario: PayloadJwt = { sub: 1, correo: 'admin@cafe.test', rol: Rol.admin, idClient: null };
+const filtros = { from: '2026-12-01', to: '2026-12-03' };
+const movimiento = (datos: Partial<MovimientoParaReporte> = {}): MovimientoParaReporte => ({
+    idIngredient: 1, movementType: 'SALE', quantity: -0.125, reason: null,
+    ingredient: { name: 'Matcha inactivo', unit: 'kg' }, ...datos,
+});
+
+describe('HU A8 · reportes de inventario', () => {
+    const repo = { cuentaDelUsuario: jest.fn(), existeSucursal: jest.fn(), ordenes: jest.fn(), movimientos: jest.fn() };
+    const service = new ReportesService(repo);
+    beforeEach(() => {
+        jest.resetAllMocks();
+        repo.cuentaDelUsuario.mockResolvedValue({ idLocation: 1, rol: Rol.admin, isActive: true });
+        repo.existeSucursal.mockResolvedValue(true);
+        repo.movimientos.mockResolvedValue([]);
+    });
+
+    it('devuelve el contrato vacío y exporta solo encabezados cuando no hay movimientos', async () => {
+        expect(await service.inventario(filtros, usuario)).toEqual({ ...filtros, idLocation: 1,
+            consumption: [], waste: [], adjustments: { count: 0, totalIn: 0, totalOut: 0 } });
+        expect(await service.exportarInventario(filtros, usuario)).toBe('\ufeffinsumo,unidad,consumo');
+    });
+
+    it('acumula consumo bruto, merma directa y por motivo, entradas, devoluciones y correcciones sin modificar el historial', async () => {
+        const datos = [
+            movimiento(), movimiento({ quantity: -0.2 }),
+            movimiento({ movementType: 'WASTE', quantity: -0.1 }),
+            movimiento({ movementType: 'ADJUSTMENT', reason: 'WASTE', quantity: -0.05 }),
+            movimiento({ movementType: 'ENTRY', quantity: 5 }),
+            movimiento({ movementType: 'RETURN', quantity: 0.125 }),
+            movimiento({ movementType: 'ADJUSTMENT', reason: 'COUNT_CORRECTION', quantity: -0.2 }),
+            movimiento({ movementType: 'ADJUSTMENT', reason: 'WASTE', quantity: 0.025 }),
+        ];
+        const copia = JSON.stringify(datos);
+        repo.movimientos.mockResolvedValue(datos);
+        const r = await service.inventario(filtros, usuario);
+        expect(r.consumption).toEqual([{ idIngredient: 1, name: 'Matcha inactivo', unit: 'kg', consumed: 0.325 }]);
+        expect(r.waste).toEqual([{ idIngredient: 1, name: 'Matcha inactivo', unit: 'kg', quantity: 0.15 }]);
+        expect(r.adjustments).toEqual({ count: 6, totalIn: 5.15, totalOut: 0.35 });
+        expect(JSON.stringify(datos)).toBe(copia);
+        expect(repo.ordenes).not.toHaveBeenCalled();
+    });
+
+    it('no mezcla insumos, conserva milésimas y ordena rankings con desempate por id', async () => {
+        repo.movimientos.mockResolvedValue([3, 2, 1].flatMap(idIngredient => [
+            movimiento({ idIngredient, quantity: -0.001 }),
+            movimiento({ idIngredient, movementType: 'WASTE', quantity: -0.002 }),
+        ]));
+        const r = await service.inventario(filtros, usuario);
+        expect(r.consumption.map(f => [f.idIngredient, f.consumed])).toEqual([[1, 0.001], [2, 0.001], [3, 0.001]]);
+        expect(r.waste.map(f => [f.idIngredient, f.quantity])).toEqual([[1, 0.002], [2, 0.002], [3, 0.002]]);
+    });
+
+    it('usa una lectura por sucursal con ambos días inclusivos en UTC', async () => {
+        await service.inventario({ ...filtros, idLocation: '2' }, usuario);
+        expect(repo.movimientos).toHaveBeenCalledTimes(1);
+        expect(repo.movimientos).toHaveBeenCalledWith(2, new Date('2026-12-01T00:00:00Z'), new Date('2026-12-04T00:00:00Z'));
+    });
+
+    it('usa siete días por defecto y admite un año bisiesto', async () => {
+        jest.useFakeTimers().setSystemTime(new Date('2026-12-03T23:00:00Z'));
+        try {
+            expect(await service.inventario({}, usuario)).toMatchObject({ from: '2026-11-27', to: '2026-12-03' });
+            await service.inventario({ from: '2024-01-01', to: '2024-12-31' }, usuario);
+        } finally { jest.useRealTimers(); }
+    });
+
+    it.each([
+        { from: '2026-02-30' }, { from: '2026-12-04', to: '2026-12-03' },
+        { from: '2024-01-01', to: '2025-01-01' }, { to: '2026-12-01T12:00:00Z' },
+        { idLocation: '0' }, { idLocation: '1.5' }, { idLocation: '9007199254740992' },
+    ])('rechaza filtros inválidos tanto en reporte como en exportación: %j', async q => {
+        await expect(service.inventario(q, usuario)).rejects.toBeInstanceOf(BadRequestException);
+        await expect(service.exportarInventario(q, usuario)).rejects.toBeInstanceOf(BadRequestException);
+        expect(repo.movimientos).not.toHaveBeenCalled();
+    });
+
+    it('exige admin vigente, activo y una sucursal existente', async () => {
+        for (const rol of [Rol.client, Rol.staff]) {
+            await expect(service.inventario(filtros, { ...usuario, rol })).rejects.toBeInstanceOf(ForbiddenException);
+        }
+        for (const cuenta of [null, { idLocation: 1, rol: Rol.staff, isActive: true }, { idLocation: 1, rol: Rol.admin, isActive: false }, { idLocation: null, rol: Rol.admin, isActive: true }]) {
+            repo.cuentaDelUsuario.mockResolvedValue(cuenta);
+            await expect(service.inventario(filtros, usuario)).rejects.toBeInstanceOf(ForbiddenException);
+        }
+        repo.cuentaDelUsuario.mockResolvedValue({ idLocation: null, rol: Rol.admin, isActive: true });
+        expect(await service.inventario({ ...filtros, idLocation: '2' }, usuario)).toMatchObject({ idLocation: 2 });
+        repo.existeSucursal.mockResolvedValue(false);
+        await expect(service.inventario({ ...filtros, idLocation: '999' }, usuario)).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('exporta el consumo del mismo reporte con BOM, escape CSV y protección contra fórmulas', async () => {
+        repo.movimientos.mockResolvedValue([
+            movimiento({ ingredient: { name: 'Té, "verde"\r\norgánico', unit: 'kg' } }),
+            movimiento({ idIngredient: 2, ingredient: { name: '=1+1', unit: 'g' }, quantity: -0.001 }),
+        ]);
+        const csv = await service.exportarInventario(filtros, usuario);
+        expect(csv).toBe('\ufeffinsumo,unidad,consumo\r\n"Té, ""verde""\r\norgánico",kg,0.125\r\n\'=1+1,g,0.001');
+    });
+});

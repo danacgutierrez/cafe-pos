@@ -18,6 +18,20 @@ export class UsuarioPrismaRepository implements UsuarioRepository {
     return fila ? { ...fila, rol: fila.rol as Rol } : null;
   }
 
+  async buscarPorId(id: number): Promise<Usuario | null> {
+    const fila = await this.prisma.usuario.findUnique({
+      where: { id },
+    });
+    return fila ? { ...fila, rol: fila.rol as Rol } : null;
+  }
+
+  async registrarAcceso(id: number): Promise<void> {
+    await this.prisma.usuario.update({
+      where: { id },
+      data: { lastLoginAt: new Date() },
+    });
+  }
+
   async guardar(nuevo: NuevoUsuario): Promise<Usuario> {
     // id y creadoEn no se mandan: los pone MySQL.
     const fila = await this.prisma.usuario.create({
