@@ -45,6 +45,18 @@ model Order {
   fulfillmentType String @db.VarChar(20)
   status          String @default("PENDING") @db.VarChar(20)
 
+  // Panel de staff: sucursal, canal de entrada y datos de operación.
+  idLocation Int      @default(1)
+  origin     String   @default("APP_PICKUP") @db.VarChar(20)
+  arrivedAt  DateTime?
+  createdBy  String?  @db.VarChar(100)
+
+  // Rechazo de una orden recibida (RN-15).
+  rejectionReason  String?   @db.VarChar(20)
+  rejectionMessage String?   @db.Text
+  rejectionAt      DateTime?
+  rejectedBy       String?   @db.VarChar(100)
+
   deliveryFee Float    @default(0)
   createdAt   DateTime @default(now())
 
@@ -52,11 +64,31 @@ model Order {
   loyaltyTransactions LoyaltyTransaction[]
   payments            Payment[]
 
-  client       Client        @relation(fields: [idClient], references: [id])
-  orderDetails OrderDetail[]
+  client        Client               @relation(fields: [idClient], references: [id])
+  location      Location             @relation(fields: [idLocation], references: [id])
+  orderDetails  OrderDetail[]
+  statusHistory OrderStatusHistory[]
 
   @@index([idClient])
+  @@index([idLocation])
+  @@index([createdAt])
   @@map("orders")
+}
+
+// RN-49/RN-50: el historial de estados es un registro inmutable que se
+// agrega con cada transición de la orden.
+model OrderStatusHistory {
+  id      Int      @id @default(autoincrement())
+  idOrder Int
+  status  String   @db.VarChar(20)
+  at      DateTime @default(now())
+  by      String?  @db.VarChar(100)
+  note    String?  @db.Text
+
+  order Order @relation(fields: [idOrder], references: [id], onDelete: Cascade)
+
+  @@index([idOrder])
+  @@map("order_status_history")
 }
 
 model OrderDetail {
@@ -214,11 +246,17 @@ model RecipeItem {
   idIngredient Int
   baseQuantity Float // la receta base NUNCA incluye leche (RN-26)
 
+  // null = receta base; con valor = cantidades específicas para ese tamaño
+  // (menu_options.kind = SIZE). Si no hay líneas del tamaño elegido se usa
+  // la receta base como respaldo (RN-25).
+  idSize Int?
+
   recipe     Recipe     @relation(fields: [idRecipe], references: [id])
   ingredient Ingredient @relation(fields: [idIngredient], references: [id])
 
   @@index([idRecipe])
   @@index([idIngredient])
+  @@index([idSize])
   @@map("recipe_items")
 }
 
@@ -285,11 +323,36 @@ model Location {
   name    String @db.VarChar(100)
   address String @db.VarChar(255)
 
-  users     Usuario[]
-  stocks    IngredientStock[]
-  movements InventoryMovement[]
+  users      Usuario[]
+  stocks     IngredientStock[]
+  movements  InventoryMovement[]
+  orders     Order[]
+  auditLogs  AuditLog[]
 
   @@map("locations")
+}
+
+// ============================================================
+// Bitácora del panel (solo admin, RN-49/RN-50). Es un registro
+// inmutable: se agrega una fila por cada acción sensible.
+// ============================================================
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  at         DateTime @default(now())
+  idUser     Int?
+  userName   String   @db.VarChar(120)
+  userRole   String   @db.VarChar(20)
+  module     String   @db.VarChar(20) // ORDERS, INVENTORY, CATALOG, STAFF
+  action     String   @db.VarChar(150)
+  reference  String   @db.VarChar(150)
+  details    String?  @db.Text
+  idLocation Int      @default(1)
+
+  location Location @relation(fields: [idLocation], references: [id])
+
+  @@index([idLocation])
+  @@index([at])
+  @@map("audit_log")
 }
 
 model IngredientStock {

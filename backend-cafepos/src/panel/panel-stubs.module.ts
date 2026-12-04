@@ -20,14 +20,11 @@ import { DynamicModule, Module } from '@nestjs/common';
 import { MenuModule } from '../menu/modulo/menu.module';
 import { PaymentsModule } from '../pagos/modulo/payments.module';
 import {
-    HistorialStubController,
     PersonalStubController,
     ReportesStubController,
 } from './stubs/administracion.stub';
-import { UploadsStubController } from './stubs/catalogo.stub';
 import {
     ClientesStubController,
-    OrdenesOverrideStubController,
     OrdenesStubController,
     PagosOverrideStubController,
 } from './stubs/ordenes.stub';
@@ -52,7 +49,6 @@ export class PanelStubsAntesModule {
             imports: [MenuModule, PaymentsModule],
             controllers: [
                 AuthYoStubController,
-                OrdenesOverrideStubController,
                 PagosOverrideStubController,
 
             ],
@@ -73,10 +69,8 @@ export class PanelStubsDespuesModule {
                 NotificationsStubController,
                 OrdenesStubController,
                 ClientesStubController,
-                UploadsStubController,
 
                 PersonalStubController,
-                HistorialStubController,
                 ReportesStubController,
             ],
         };

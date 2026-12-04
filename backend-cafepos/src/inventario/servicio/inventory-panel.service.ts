@@ -5,6 +5,7 @@
     NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { AuditoriaService } from '../../auditoria/auditoria.service';
 import { InsumosService } from '../../insumos/insumos.service';
 import type { PayloadJwt } from '../../auth/dominio/usuario';
 import {
@@ -26,6 +27,7 @@ export class InventoryPanelService {
     constructor(
         private readonly prisma: PrismaService,
         private readonly insumos: InsumosService,
+        private readonly auditoria: AuditoriaService,
     ) {}
 
     private convertirMovimiento(m: {
@@ -238,6 +240,15 @@ export class InventoryPanelService {
                 include: { ingredient: true },
             });
         });
+
+        await this.auditoria.registrarPorUsuario(
+            usuario,
+            'INVENTORY',
+            quantity >= 0 ? 'Aumentó inventario' : 'Disminuyó inventario',
+            movimiento.ingredient.name,
+            `Existencia ${movimiento.balanceAfter} ${movimiento.ingredient.unit} · Motivo ${dto.reason}`,
+            idLocation,
+        );
 
         return this.convertirMovimiento(movimiento);
     }

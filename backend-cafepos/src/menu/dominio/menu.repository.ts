@@ -3,6 +3,8 @@ import { Beverage, BeverageData, DrinkType, Flavor, MenuOption, OptionKind, Reci
 export interface RecipeItemData {
     idIngredient: number;
     baseQuantity: number;
+    // null = receta base; con valor = cantidades para ese tamaño (SIZE).
+    idSize?: number | null;
 }
 
 export interface IngredientReference {
@@ -40,8 +42,10 @@ export interface MenuRepository {
 
     findIngredient(id: number): Promise<IngredientReference | null>;
     findAllIngredients(): Promise<IngredientStock[]>;
-    // Receta base de una bebida con nombre y existencia de cada insumo.
-    findRecipeLines(idBeverage: number, idLocation?: number): Promise<RecipeLine[]>;
+    // Líneas de receta de una bebida con nombre y existencia de cada insumo.
+    // Sin idSize devuelve todas (formulario del panel). Con idSize devuelve
+    // las del tamaño o, si no hay, la receta base como respaldo (RN-25).
+    findRecipeLines(idBeverage: number, idLocation?: number, idSize?: number | null): Promise<RecipeLine[]>;
     // RN-03/RN-30: crear o reemplazar la receta no borra historial de pedidos.
     saveRecipe(idBeverage: number, items: RecipeItemData[]): Promise<Beverage>;
 }

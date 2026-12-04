@@ -12,7 +12,9 @@ import {
 } from '@nestjs/common';
 import { Publico } from '../../auth/decoradores/publico.decorator';
 import { Roles } from '../../auth/decoradores/roles.decorator';
-import { Rol } from '../../auth/dominio/usuario';
+import { UsuarioActual } from '../../auth/decoradores/usuario-actual.decorator';
+import { Rol, type PayloadJwt } from '../../auth/dominio/usuario';
+import { AuditoriaService } from '../../auditoria/auditoria.service';
 import {
     CreateBeverageDto,
     CreateDrinkTypeDto,
@@ -31,7 +33,10 @@ import { LocationQueryDto } from '../../panel/contrato/operacion.dto';
 
 @Controller('menu')
 export class MenuController {
-    constructor(private readonly service: MenuService) {}
+    constructor(
+        private readonly service: MenuService,
+        private readonly auditoria: AuditoriaService,
+    ) {}
 
     @Publico()
     @Get()
@@ -104,34 +109,90 @@ export class MenuController {
 
     @Roles(Rol.admin)
     @Post('beverages')
-    createBeverage(@Body() dto: CreateBeverageDto) {
-        return this.service.createBeverage(dto);
+    async createBeverage(
+        @Body() dto: CreateBeverageDto,
+        @UsuarioActual() usuario: PayloadJwt,
+    ) {
+        const producto = await this.service.createBeverage(dto);
+        await this.auditoria.registrarPorUsuario(
+            usuario,
+            'CATALOG',
+            'Creó producto',
+            producto.name,
+            `Precio $${producto.basePrice} · Receta ${producto.recipe.length} línea(s)`,
+        );
+        return producto;
     }
 
     @Roles(Rol.admin)
     @Patch('beverages/:id')
-    updateBeverage(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateBeverageDto) {
-        return this.service.updateBeverage(id, dto);
+    async updateBeverage(
+        @Param('id', ParseIntPipe) id: number,
+        @Body() dto: UpdateBeverageDto,
+        @UsuarioActual() usuario: PayloadJwt,
+    ) {
+        const producto = await this.service.updateBeverage(id, dto);
+        await this.auditoria.registrarPorUsuario(
+            usuario,
+            'CATALOG',
+            'Editó producto',
+            producto.name,
+            `#${producto.id}`,
+        );
+        return producto;
     }
 
     @Roles(Rol.admin)
     @Patch('beverages/:id/active')
-    setActive(@Param('id', ParseIntPipe) id: number, @Body() dto: SetActiveDto) {
-        return this.service.setBeverageActive(id, dto);
+    async setActive(
+        @Param('id', ParseIntPipe) id: number,
+        @Body() dto: SetActiveDto,
+        @UsuarioActual() usuario: PayloadJwt,
+    ) {
+        const producto = await this.service.setBeverageActive(id, dto);
+        await this.auditoria.registrarPorUsuario(
+            usuario,
+            'CATALOG',
+            dto.isActive ? 'Activó producto' : 'Desactivó producto',
+            producto.name,
+            `#${producto.id}`,
+        );
+        return producto;
     }
 
     @Roles(Rol.admin)
     @Patch('beverages/:id/price')
-    updatePrice(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdatePriceDto) {
-        return this.service.updateBeveragePrice(id, dto);
+    async updatePrice(
+        @Param('id', ParseIntPipe) id: number,
+        @Body() dto: UpdatePriceDto,
+        @UsuarioActual() usuario: PayloadJwt,
+    ) {
+        const producto = await this.service.updateBeveragePrice(id, dto);
+        await this.auditoria.registrarPorUsuario(
+            usuario,
+            'CATALOG',
+            'Cambió precio',
+            producto.name,
+            `Precio $${dto.basePrice}`,
+        );
+        return producto;
     }
 
     @Roles(Rol.admin)
     @Put('beverages/:idBeverage/recipe')
-    saveRecipe(
+    async saveRecipe(
         @Param('idBeverage', ParseIntPipe) idBeverage: number,
         @Body() dto: SaveRecipeDto,
+        @UsuarioActual() usuario: PayloadJwt,
     ) {
-        return this.service.saveRecipe(idBeverage, dto);
+        const producto = await this.service.saveRecipe(idBeverage, dto);
+        await this.auditoria.registrarPorUsuario(
+            usuario,
+            'CATALOG',
+            'Actualizó receta',
+            producto.name,
+            `${dto.items.length} línea(s)`,
+        );
+        return producto;
     }
 }

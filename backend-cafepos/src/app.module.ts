@@ -13,6 +13,8 @@ import { InventoryModule } from './inventario/modulo/inventory.module';
 import { PaymentsModule } from './pagos/modulo/payments.module';
 import { RewardsModule } from './recompensas/modulo/rewards.module';
 import { StatusModule } from './estados/modulo/status.module';
+import { AuditoriaModule } from './auditoria/auditoria.module';
+import { UploadsModule } from './uploads/uploads.module';
 import { PanelStubsAntesModule, PanelStubsDespuesModule } from './panel/panel-stubs.module';
 
 @Module({
@@ -30,6 +32,8 @@ import { PanelStubsAntesModule, PanelStubsDespuesModule } from './panel/panel-st
     PaymentsModule,
     RewardsModule,
     StatusModule,
+    AuditoriaModule,
+    UploadsModule,
     PrismaModule,
     // Rutas nuevas del panel (solo con PANEL_STUBS=true). Va AL FINAL.
     PanelStubsDespuesModule.registrar(),

@@ -58,13 +58,15 @@ export interface BeverageData {
     imageUrl: string | null;
 }
 
-// Una línea de la receta base con los datos del insumo (panel).
+// Una línea de la receta con los datos del insumo (panel).
+// idSize = null es la receta base; con valor, aplica solo a ese tamaño.
 export interface RecipeLine {
     idIngredient: number;
     ingredientName: string;
     baseQuantity: number;
     stock: number;
     isActive?: boolean;
+    idSize?: number | null;
 }
 
 // Elecciones del cliente sobre una bebida (glosario: personalización).

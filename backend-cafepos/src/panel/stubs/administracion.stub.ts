@@ -17,7 +17,6 @@ import { Roles } from '../../auth/decoradores/roles.decorator';
 import { UsuarioActual } from '../../auth/decoradores/usuario-actual.decorator';
 import { Rol, type PayloadJwt } from '../../auth/dominio/usuario';
 import type {
-    AuditEntry,
     InventoryReport,
     Pagina,
     PaymentMethod,
@@ -27,7 +26,6 @@ import type {
 } from '../contrato/respuestas';
 import {
     ActiveQueryDto,
-    AuditQueryDto,
     CreateStaffDto,
     ReportExportQueryDto,
     ReportQueryDto,
@@ -138,38 +136,6 @@ export class PersonalStubController {
             throw new BadRequestException('Staff no encontrado en tu sucursal.');
         }
         return s;
-    }
-}
-
-@Controller('audit-log')
-export class HistorialStubController {
-    // Real: tabla audit_log escrita desde cada servicio (órdenes, inventario,
-    // catálogo, personal). Pantalla 21.
-    @Roles(Rol.admin)
-    @Get()
-    list(@Query() q: AuditQueryDto, @UsuarioActual() usuario: PayloadJwt): Pagina<AuditEntry> {
-        return paginar(this.filtrar(q, usuario), q.page, q.pageSize ?? '50');
-    }
-
-    @Roles(Rol.admin)
-    @Get('export')
-    export(@Query() q: AuditQueryDto, @UsuarioActual() usuario: PayloadJwt, @Res() res: Response): void {
-        const filas = this.filtrar(q, usuario).map((e) => [e.at, e.user.name, e.user.role, e.module, e.action, e.reference, e.details]);
-        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-        res.setHeader('Content-Disposition', 'attachment; filename="historial.csv"');
-        res.send(csv([['fecha', 'usuario', 'rol', 'modulo', 'accion', 'referencia', 'detalle'], ...filas]));
-    }
-
-    private filtrar(q: AuditQueryDto, usuario: PayloadJwt): AuditEntry[] {
-        const idLocation = almacen.sucursalDe(usuario, q.idLocation);
-        const texto = q.q?.toLowerCase();
-        return almacen.audit
-            .filter((e) => e.idLocation === idLocation)
-            .filter((e) => !q.module || e.module === q.module)
-            .filter((e) => !q.from || e.at.slice(0, 10) >= q.from.slice(0, 10))
-            .filter((e) => !q.to || e.at.slice(0, 10) <= q.to.slice(0, 10))
-            .filter((e) => !q.idUser || e.user.id === Number(q.idUser))
-            .filter((e) => !texto || `${e.action} ${e.reference} ${e.details}`.toLowerCase().includes(texto));
     }
 }
 

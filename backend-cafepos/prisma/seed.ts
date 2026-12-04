@@ -19,8 +19,10 @@ async function main() {
   // Hijos primero para no violar llaves foráneas.
   await prisma.loyaltyTransaction.deleteMany();
   await prisma.payment.deleteMany();
+  await prisma.orderStatusHistory.deleteMany();
   await prisma.orderDetail.deleteMany();
   await prisma.order.deleteMany();
+  await prisma.auditLog.deleteMany();
   await prisma.usuario.deleteMany();
   await prisma.recipeItem.deleteMany();
   await prisma.recipe.deleteMany();
@@ -168,6 +170,8 @@ async function main() {
     data: {
       id: 1,
       idClient: 1,
+      idLocation: 1,
+      origin: 'APP_PICKUP',
       scheduleTime: new Date(),
       total: 19.0,
       deliveryMode: 'PICKUP',
@@ -179,6 +183,23 @@ async function main() {
           { idProduct: 3, quantity: 1, price: 2.0 },
         ],
       },
+      statusHistory: {
+        create: [{ status: 'PENDING', by: 'App' }],
+      },
+    },
+  });
+
+  // Un movimiento de ejemplo para que la bitácora no arranque vacía.
+  await prisma.auditLog.create({
+    data: {
+      idUser: 4,
+      userName: 'admin@itson.mx',
+      userRole: 'admin',
+      module: 'ORDERS',
+      action: 'Cargó historial de ejemplo',
+      reference: '#1',
+      details: 'Pedido sembrado para las pruebas del panel',
+      idLocation: 1,
     },
   });
 

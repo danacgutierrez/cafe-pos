@@ -346,6 +346,7 @@ export interface RecipeItem {
     ingredientName: string;
     baseQuantity: number;       // en la misma unidad que la existencia del insumo
     stock: number;              // existencia actual del insumo
+    idSize: number | null;      // null = receta base; valor = opción SIZE
 }
 
 export interface ProductAdminItem {

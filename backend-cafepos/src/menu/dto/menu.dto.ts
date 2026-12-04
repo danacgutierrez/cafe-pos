@@ -219,6 +219,13 @@ export class RecipeItemDto {
     @IsNumber({ maxDecimalPlaces: 2 })
     @IsPositive()
     baseQuantity!: number;
+
+    // Opcional: id de la opción SIZE a la que aplica esta cantidad.
+    // Sin valor, la línea pertenece a la receta base.
+    @IsOptional()
+    @IsInt()
+    @IsPositive()
+    idSize?: number;
 }
 
 export class SaveRecipeDto {

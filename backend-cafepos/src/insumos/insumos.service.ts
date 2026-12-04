@@ -6,6 +6,7 @@
     NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { AuditoriaService } from '../auditoria/auditoria.service';
 import { Rol, type PayloadJwt } from '../auth/dominio/usuario';
 import {
     ActiveQueryDto,
@@ -21,7 +22,10 @@ import type {
 
 @Injectable()
 export class InsumosService {
-    constructor(private readonly prisma: PrismaService) {}
+    constructor(
+        private readonly prisma: PrismaService,
+        private readonly auditoria: AuditoriaService,
+    ) {}
 
     async sucursalDe(usuario: PayloadJwt, solicitada?: number | string) {
         const cuenta = await this.prisma.usuario.findUnique({
@@ -186,6 +190,15 @@ export class InsumosService {
             return nuevo;
         });
 
+        await this.auditoria.registrarPorUsuario(
+            usuario,
+            'CATALOG',
+            'Creó insumo',
+            insumo.name,
+            `Unidad ${insumo.unit} · mínimo ${dto.minStock}`,
+            idLocation,
+        );
+
         return this.respuesta(insumo.id, idLocation);
     }
 
@@ -255,6 +268,18 @@ export class InsumosService {
             }
         });
 
+        await this.auditoria.registrarPorUsuario(
+            usuario,
+            'CATALOG',
+            'Editó insumo',
+            name,
+            [
+                dto.unit !== undefined ? `unidad ${dto.unit}` : null,
+                dto.minStock !== undefined ? `mínimo ${dto.minStock}` : null,
+            ].filter(Boolean).join(' · ') || 'Sin cambios de valor',
+            idLocation,
+        );
+
         return this.respuesta(id, idLocation);
     }
 
@@ -286,13 +311,22 @@ export class InsumosService {
         isActive: boolean,
         usuario: PayloadJwt,
     ): Promise<IngredientActiveResult> {
-        await this.buscar(id);
+        const insumo = await this.buscar(id);
         const idLocation = await this.sucursalDe(usuario);
 
         await this.prisma.ingredient.update({
             where: { id },
             data: { isActive },
         });
+
+        await this.auditoria.registrarPorUsuario(
+            usuario,
+            'CATALOG',
+            isActive ? 'Activó insumo' : 'Desactivó insumo',
+            insumo.name,
+            `Estado → ${isActive ? 'Activo' : 'Inactivo'}`,
+            idLocation,
+        );
 
         const usage = await this.usage(id);
 

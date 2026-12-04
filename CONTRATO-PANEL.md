@@ -97,11 +97,11 @@ Sugerencia: consultar notificaciones y dashboard cada 15 a 30 segundos.
 
 | Método y ruta | Roles | Entrada | Respuesta | Estado |
 | --- | --- | --- | --- | --- |
-| `GET /orders` | S, A | `?status&origin&deliveryMode&date&q&idLocation&page&pageSize` | `Pagina<OrderListItem>` | Stub (sobrescribe) |
-| `GET /orders/:id` | S, A | — | `OrderDetail` | Stub |
-| `PATCH /orders/:id/status` | S, A | `{ status }` | `OrderDetail` | Stub (sobrescribe) |
-| `POST /orders/:id/reject` | S, A | `{ reason, message }` | `OrderDetail` | Stub |
-| `POST /orders/:id/arrived` | C | — | `{ id, arrivedAt }` | Stub |
+| `GET /orders` | S, A | `?status&origin&deliveryMode&date&q&idLocation&page&pageSize` | `Pagina<OrderListItem>` | Real |
+| `GET /orders/:id` | S, A | — | `OrderDetail` | Real |
+| `PATCH /orders/:id/status` | S, A | `{ status }` | `OrderDetail` | Real |
+| `POST /orders/:id/reject` | S, A | `{ reason, message }` | `OrderDetail` | Real |
+| `POST /orders/:id/arrived` | C | — | `{ id, arrivedAt }` | Real |
 
 - Transiciones: `PENDING → IN_PROGRESS | CANCELLED`, `IN_PROGRESS → READY`,
   `READY → COMPLETED`. Otra transición: **409**. Entregar sin cobrar: **409**.
@@ -109,6 +109,9 @@ Sugerencia: consultar notificaciones y dashboard cada 15 a 30 segundos.
 - `reason`: `NO_STOCK`, `PRODUCT_UNAVAILABLE`, `OUT_OF_HOURS`, `PAYMENT_PROBLEM`, `OTHER`.
 - Staff pidiendo una orden de otra sucursal: **403**.
 - `GET /orders` ahora devuelve una página `{ items, total, page, pageSize }`, ya no un arreglo.
+- Cada cambio de estado escribe una fila en `order_status_history` (inmutable) y una entrada en `audit_log`. El detalle incluye `history` con quién y cuándo movió el pedido.
+- El rechazo guarda motivo, mensaje, fecha y responsable; si había pagos aprobados quedan `REFUNDED`.
+- Entregar un pedido sin pagos aprobados que cubran el total: **409**.
 
 ### Venta en caja
 
@@ -160,33 +163,38 @@ Sugerencia: consultar notificaciones y dashboard cada 15 a 30 segundos.
 ### Productos y recetas (admin) · REAL
 
 Funcionan contra la base con o sin `PANEL_STUBS`: lo que se crea o desactiva aquí
-se ve en el menú del portal del cliente. Requiere la migración
-`20261201100000_producto_descripcion_imagen`.
+se ve en el menú del portal del cliente. Requiere las migraciones
+`20261201100000_producto_descripcion_imagen` y
+`20261203130000_recetas_por_tamano_historial_auditoria`.
 
 | Método y ruta | Roles | Entrada | Respuesta | Estado |
 | --- | --- | --- | --- | --- |
 | `GET /menu/admin/products` | A | `?idDrinkType&status=active\|inactive&q` | `ProductAdminItem[]` | Real |
 | `GET /menu/admin/ingredients` | A | — | `IngredientOption[]` | Real |
 | `GET /menu/beverages/:id` | A | — | `ProductDetail` | Real |
-| `POST /menu/beverages` | A | `{ name, idDrinkType, idFlavor, basePrice, description?, imageUrl?, allowsMilk?, isActive?, recipe?: [{ idIngredient, baseQuantity }] }` | `ProductDetail` (201) | Real |
+| `POST /menu/beverages` | A | `{ name, idDrinkType, idFlavor, basePrice, description?, imageUrl?, allowsMilk?, isActive?, recipe?: [{ idIngredient, baseQuantity, idSize? }] }` | `ProductDetail` (201) | Real |
 | `PATCH /menu/beverages/:id` | A | `{ name?, idDrinkType?, idFlavor?, basePrice?, description?, imageUrl? (null la quita), allowsMilk? }` | `ProductDetail` | Real |
-| `PUT /menu/beverages/:id/recipe` | A | `{ items: [{ idIngredient, baseQuantity }] }` | `ProductDetail` | Real |
+| `PUT /menu/beverages/:id/recipe` | A | `{ items: [{ idIngredient, baseQuantity, idSize? }] }` | `ProductDetail` | Real |
 | `PATCH /menu/beverages/:id/active` | A | `{ isActive }` | `ProductDetail` | Real |
 | `PATCH /menu/beverages/:id/price` | A | `{ basePrice }` | `Beverage` | Real (ya existía) |
-| `POST /uploads/images` | A | multipart, campo `imagen` (PNG/JPG/WEBP, ≤ 2 MB) | `{ url }` (201) | Stub |
+| `POST /uploads/images` | A | multipart, campo `imagen` (PNG/JPG/WEBP, ≤ 2 MB) | `{ url }` (201) | Real |
 
 - Las categorías de Figma (Matchas, Frappés, Tés, Postres) son los `drinkTypes`.
-- La receta es una sola por bebida (receta base). La leche se descuenta aparte
-  según la que elija el cliente (RN-26). La receta por tamaño del Figma queda
-  pendiente: necesita `idSize` en `recipe_items`.
+- La receta se guarda por bebida. Cada línea puede llevar `idSize` (id de una
+  opción `SIZE`): las líneas sin `idSize` son la receta base y las que lo llevan
+  aplican a ese tamaño. Si un tamaño no tiene líneas propias, se usa la receta
+  base como respaldo. La leche se descuenta aparte según la que elija el cliente
+  (RN-26).
 - Activar sin receta: **409** `BeverageWithoutRecipeError` (RN-03). Sabor de otro
   tipo: **409** `FlavorNotAllowedError` (RN-01). Insumo inexistente: **404**.
-  Id que no existe: **404** `BeverageNotFoundError`.
-- `availability`: `AVAILABLE` u `OUT_OF_STOCK` (sin receta o la existencia no
-  alcanza para una unidad). `canMake` = cuántas alcanzan con la existencia actual.
-  `INACTIVE_INGREDIENT` llegará cuando los insumos tengan `isActive`.
-- El stub de imágenes devuelve una URL de marcador de posición; el formulario
-  también acepta pegar una URL.
+  `idSize` que no es una opción `SIZE`: **404**. Id que no existe: **404**
+  `BeverageNotFoundError`.
+- `availability`: `AVAILABLE`, `OUT_OF_STOCK` (sin receta o la existencia no
+  alcanza para una unidad) o `INACTIVE_INGREDIENT`. `canMake` = cuántas alcanzan
+  con la existencia actual, calculado con la receta base.
+- `POST /uploads/images` guarda el archivo en `uploads/` y lo sirve en
+  `/uploads/...`; devuelve una URL absoluta. El formulario también acepta pegar
+  una URL de imagen.
 
 ### Personal (admin)
 
@@ -204,8 +212,8 @@ se ve en el menú del portal del cliente. Requiere la migración
 
 | Método y ruta | Roles | Entrada | Respuesta | Estado |
 | --- | --- | --- | --- | --- |
-| `GET /audit-log` | A | `?module&from&to&idUser&q&idLocation&page&pageSize` | `Pagina<AuditEntry>` | Stub |
-| `GET /audit-log/export` | A | mismos filtros | CSV | Stub |
+| `GET /audit-log` | A | `?module&from&to&idUser&q&idLocation&page&pageSize` | `Pagina<AuditEntry>` | Real |
+| `GET /audit-log/export` | A | mismos filtros | CSV | Real |
 | `GET /reports/sales` | A | `?from&to&idLocation` | `SalesReport` | Stub |
 | `GET /reports/inventory` | A | `?from&to&idLocation` | `InventoryReport` | Stub |
 | `GET /reports/export` | A | `?type=sales\|inventory&from&to&idLocation` | CSV | Stub |
@@ -217,10 +225,20 @@ se ve en el menú del portal del cliente. Requiere la migración
 
 ## Lo que el backend real tiene que agregar (y el stub solo simula)
 
-- Tablas: `locations`, `ingredient_stocks`, `order_status_history`, `audit_log`,
-  `password_reset_tokens`; campos nuevos en `usuarios`, `orders`, `ingredients` y
-  `recipe_items` (`idSize`). `beverages.description` e `imageUrl` ya existen.
-- Escribir en `audit_log` desde cada servicio que cambia algo.
+Ya implementado en este avance:
+
+- Tablas `order_status_history` y `audit_log`; campos de operación en `orders`
+  (`idLocation`, `origin`, `arrivedAt`, `createdBy`, `rejection*`) y `idSize` en
+  `recipe_items`.
+- Escritura de historial de estados y bitácora desde órdenes, inventario,
+  insumos y productos.
+- Órdenes reales (listado, detalle, cambio de estado, rechazo y llegada), recetas
+  por tamaño, imágenes en `uploads/` e historial (`GET /audit-log`).
+
+Pendiente:
+
 - Descontar inventario por receta al vender en caja y al pasar pedidos de app a preparación.
 - Revertir puntos y monedero al rechazar.
 - Invalidar los tokens de un staff desactivado.
+- Hacer reales las rutas de personal, reportes, dashboard, notificaciones, sesión
+  y sucursales que siguen en stub.

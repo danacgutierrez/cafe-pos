@@ -1,4 +1,4 @@
-// STUB · Órdenes, venta en caja, búsqueda de clientes y pagos.
+// STUB · Venta en caja, búsqueda de clientes y pagos.
 import {
     Body,
     ConflictException,
@@ -6,9 +6,6 @@ import {
     ForbiddenException,
     Get,
     HttpCode,
-    Param,
-    ParseIntPipe,
-    Patch,
     Post,
     Query,
 } from '@nestjs/common';
@@ -17,69 +14,25 @@ import { UsuarioActual } from '../../auth/decoradores/usuario-actual.decorator';
 import { Rol, type PayloadJwt } from '../../auth/dominio/usuario';
 import type {
     ClientSummary,
-    OrderDetail,
-    OrderListItem,
     OrderStatus,
-    Pagina,
     PaymentResult,
     SaleCreated,
     SalePreview,
 } from '../contrato/respuestas';
 import {
-    ChangeOrderStatusDto,
     CreateInStoreSaleDto,
-    ListOrdersQueryDto,
     PreviewSaleDto,
     RegisterPaymentDto,
-    RejectOrderDto,
     SearchClientsQueryDto,
 } from '../contrato/operacion.dto';
 import { CreatePaymentDto } from '../../pagos/dto/payment.dto';
 import type { Payment } from '../../pagos/dominio/entidades';
 import { PaymentsService } from '../../pagos/servicio/payments.service';
-import { almacen, ETIQUETAS_RECHAZO, paginar, redondear } from './almacen';
+import { almacen, redondear } from './almacen';
 
 /* ======================================================================
  * SOBRESCRIBEN rutas existentes (módulo "antes")
  * ==================================================================== */
-
-@Controller('orders')
-export class OrdenesOverrideStubController {
-    // Real: OrdersController.findAll → abrir a staff, filtrar por sucursal
-    // del token, agregar filtros y paginación, y responder Pagina<OrderListItem>.
-    @Roles(Rol.staff, Rol.admin)
-    @Get()
-    list(@Query() q: ListOrdersQueryDto, @UsuarioActual() usuario: PayloadJwt): Pagina<OrderListItem> {
-        const idLocation = almacen.sucursalDe(usuario, q.idLocation);
-        const texto = q.q?.toLowerCase().replace('#', '');
-        const lista = almacen.orders
-            .filter((o) => o.idLocation === idLocation)
-            .filter((o) => !q.status || o.status === q.status)
-            .filter((o) => !q.origin || o.origin === q.origin)
-            .filter((o) => !q.deliveryMode || o.deliveryMode === q.deliveryMode)
-            .filter((o) => !q.date || o.createdAt.slice(0, 10) === q.date.slice(0, 10))
-            .map((o) => almacen.aListado(o))
-            .filter((o) => !texto || String(o.id).includes(texto) || (o.clientName ?? '').toLowerCase().includes(texto));
-        return paginar(lista, q.page, q.pageSize);
-    }
-
-    // Real: StatusService.changeStatus → además guardar order_status_history
-    // y audit_log. La respuesta pasa a ser OrderDetail (incluye `label`).
-    @Roles(Rol.staff, Rol.admin)
-    @Patch(':id/status')
-    changeStatus(
-        @Param('id', ParseIntPipe) id: number,
-        @Body() dto: ChangeOrderStatusDto,
-        @UsuarioActual() usuario: PayloadJwt,
-    ): OrderDetail {
-        const o = almacen.orden(id);
-        almacen.verificarSucursal(usuario, o);
-        const antes = o.status;
-        almacen.cambiarEstado(usuario, o, dto.status);
-        almacen.registrar(usuario, 'ORDERS', 'Cambió estado', `#${o.id}`, `${antes} → ${dto.status}`, o.idLocation);
-        return almacen.aDetalle(o);
-    }
-}
 
 @Controller('payments')
 export class PagosOverrideStubController {
@@ -126,56 +79,6 @@ export class PagosOverrideStubController {
 
 @Controller('orders')
 export class OrdenesStubController {
-    // Va en "después" para que GET /orders/mine (real) se registre antes y
-    // no lo atrape este :id.
-    @Roles(Rol.staff, Rol.admin)
-    @Get(':id')
-    detail(@Param('id', ParseIntPipe) id: number, @UsuarioActual() usuario: PayloadJwt): OrderDetail {
-        const o = almacen.orden(id);
-        almacen.verificarSucursal(usuario, o);
-        return almacen.aDetalle(o);
-    }
-
-    // Real: estado REJECTED + motivo + mensaje; reembolsar el pago, revertir
-    // puntos canjeados, notificar al cliente y escribir audit_log.
-    @Roles(Rol.staff, Rol.admin)
-    @Post(':id/reject')
-    @HttpCode(200)
-    reject(
-        @Param('id', ParseIntPipe) id: number,
-        @Body() dto: RejectOrderDto,
-        @UsuarioActual() usuario: PayloadJwt,
-    ): OrderDetail {
-        const o = almacen.orden(id);
-        almacen.verificarSucursal(usuario, o);
-        if (o.status !== 'PENDING') {
-            throw new ConflictException('Solo se puede rechazar una orden recibida que no se ha empezado a preparar.');
-        }
-        almacen.cambiarEstado(usuario, o, 'REJECTED');
-        const by = almacen.staffDe(usuario).name;
-        o.rejection = { reason: dto.reason, message: dto.message, at: new Date().toISOString(), by };
-        if (o.payment?.state === 'PAID') o.payment.state = 'REFUNDED';
-        almacen.registrar(usuario, 'ORDERS', 'Orden rechazada', `#${o.id}`, `Motivo: ${ETIQUETAS_RECHAZO[dto.reason]}`, o.idLocation);
-        return almacen.aDetalle(o);
-    }
-
-    // Real: el cliente dueño del pedido avisa que llegó (HU 16 de cliente).
-    @Roles(Rol.client)
-    @Post(':id/arrived')
-    @HttpCode(200)
-    arrived(@Param('id', ParseIntPipe) id: number, @UsuarioActual() usuario: PayloadJwt): { id: number; arrivedAt: string } {
-        const o = almacen.orden(id);
-        if (usuario.idClient !== o.idClient) {
-            throw new ForbiddenException('Solo puedes avisar de tus propios pedidos');
-        }
-        const abiertos: OrderStatus[] = ['PENDING', 'IN_PROGRESS', 'READY'];
-        if (!abiertos.includes(o.status)) {
-            throw new ConflictException('El pedido ya fue entregado, cancelado o rechazado.');
-        }
-        o.arrivedAt = new Date().toISOString();
-        return { id: o.id, arrivedAt: o.arrivedAt };
-    }
-
     // Real: reutilizar MenuService.quote por línea; no guarda nada.
     @Roles(Rol.staff, Rol.admin)
     @Post('preview')

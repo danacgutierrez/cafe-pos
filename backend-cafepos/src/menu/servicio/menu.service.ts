@@ -66,7 +66,7 @@ export class MenuService {
                 beverages.filter((bebida) => bebida.isActive).map(async (bebida) => ({
                     ...bebida,
                     ...this.disponibilidad(
-                        await this.repo.findRecipeLines(bebida.id, idLocation),
+                        await this.repo.findRecipeLines(bebida.id, idLocation, null),
                     ),
                 })),
             ),
@@ -152,7 +152,7 @@ export class MenuService {
 
         return await Promise.all(
             filtradas.map(async (b) => {
-                const lineas = await this.repo.findRecipeLines(b.id, Number(q.idLocation ?? 1));
+                const lineas = await this.repo.findRecipeLines(b.id, Number(q.idLocation ?? 1), null);
                 return this.aProductoAdmin(
                     b,
                     lineas,
@@ -173,8 +173,12 @@ export class MenuService {
             this.repo.findFlavor(bebida.idFlavor),
             this.repo.findRecipeLines(id),
         ]);
+        // Para disponibilidad y conteo se usa la receta base; si el producto
+        // solo tiene líneas por tamaño, se usan esas como referencia.
+        const base = lineas.filter((l) => l.idSize === null || l.idSize === undefined);
+        const referencia = base.length > 0 ? base : lineas;
         return {
-            ...this.aProductoAdmin(bebida, lineas, tipo?.name ?? '', sabor?.name ?? ''),
+            ...this.aProductoAdmin(bebida, referencia, tipo?.name ?? '', sabor?.name ?? ''),
             description: bebida.description,
             allowsMilk: bebida.allowsMilk,
             recipe: lineas.map((l) => ({
@@ -182,6 +186,7 @@ export class MenuService {
                 ingredientName: l.ingredientName,
                 baseQuantity: l.baseQuantity,
                 stock: l.stock,
+                idSize: l.idSize ?? null,
             })),
         };
     }
@@ -243,11 +248,23 @@ export class MenuService {
             if (!(await this.repo.findIngredient(item.idIngredient))) {
                 throw new IngredientNotFoundError();
             }
+
+            // RN-25: las cantidades por tamaño deben apuntar a una opción SIZE.
+            if (item.idSize !== undefined) {
+                const tamano = await this.repo.findOption(item.idSize);
+                if (!tamano || tamano.kind !== OptionKind.SIZE) {
+                    throw new MenuOptionNotFoundError('tamaño');
+                }
+            }
         }
     }
 
     private aLineas(items: RecipeItemDto[]) {
-        return items.map((item) => ({ idIngredient: item.idIngredient, baseQuantity: item.baseQuantity }));
+        return items.map((item) => ({
+            idIngredient: item.idIngredient,
+            baseQuantity: item.baseQuantity,
+            idSize: item.idSize ?? null,
+        }));
     }
 
     // RN-04/RN-08: no hay borrado, solo baja lógica para conservar el historial.

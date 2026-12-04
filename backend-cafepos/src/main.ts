@@ -2,7 +2,9 @@
 import 'dotenv/config';
 import { NestFactory, Reflector } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { join } from 'path';
 import { AppModule } from './app.module';
 import { DominioExceptionFilter } from './comun/filtros/dominio.filter';
 import { LoggingInterceptor } from './comun/interceptores/logging.interceptor';
@@ -11,7 +13,10 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { RolesGuard } from './auth/guards/roles.guard';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  // Imágenes subidas desde el panel (POST /uploads/images).
+  app.useStaticAssets(join(process.cwd(), 'uploads'), { prefix: '/uploads/' });
 
   // CORS, validacion, filtro e interceptores.
   // Orígenes permitidos: el portal del cliente (5173) y el panel

@@ -54,13 +54,6 @@ export class OrdersController {
         return pedidos.map(toOrderDto);
     }
 
-    @Roles(Rol.admin)
-    @Get()
-    async findAll() {
-        const lista = await this.service.findAll();
-        return lista.map(toOrderDto);
-    }
-
     @Patch(':id/cancel')
     async cancel(
         @Param('id', ParseIntPipe) id: number,

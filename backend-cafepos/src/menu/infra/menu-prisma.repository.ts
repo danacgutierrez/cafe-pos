@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Beverage, BeverageData, DrinkType, Flavor, MenuOption, OptionKind, RecipeLine } from '../dominio/entidades';
+import { seleccionarLineasPorTamano } from '../dominio/receta';
 import {
     IngredientReference,
     IngredientStock,
@@ -140,18 +141,24 @@ export class PrismaMenuRepository implements MenuRepository {
         return filas.map((fila) => ({ id: fila.id, name: fila.name, stock: Number(fila.stock) }));
     }
 
-    async findRecipeLines(idBeverage: number, idLocation = 1): Promise<RecipeLine[]> {
+    async findRecipeLines(idBeverage: number, idLocation = 1, idSize?: number | null): Promise<RecipeLine[]> {
         const filas = await this.prisma.recipeItem.findMany({
             where: { recipe: { idBeverage } },
             include: { ingredient: { include: { stocks: { where: { idLocation } } } } },
             orderBy: { id: 'asc' },
         });
-        return filas.map((fila) => ({
+
+        // Sin tamaño: todas las líneas (formulario del panel).
+        // Con tamaño: las de ese tamaño o la receta base como respaldo.
+        const usadas = seleccionarLineasPorTamano(filas, idSize);
+
+        return usadas.map((fila) => ({
             idIngredient: fila.idIngredient,
             ingredientName: fila.ingredient.name,
             baseQuantity: Number(fila.baseQuantity),
             stock: Number(fila.ingredient.stocks[0]?.stock ?? 0) * (['kg', 'L'].includes(fila.ingredient.unit) ? 1000 : 1),
             isActive: fila.ingredient.isActive,
+            idSize: fila.idSize,
         }));
     }
 
@@ -166,7 +173,12 @@ export class PrismaMenuRepository implements MenuRepository {
             // RN-30 sobre recetas: se reemplaza la lista, no se edita el historial.
             await tx.recipeItem.deleteMany({ where: { idRecipe: receta.id } });
             await tx.recipeItem.createMany({
-                data: items.map((item) => ({ idRecipe: receta.id, ...item })),
+                data: items.map((item) => ({
+                    idRecipe: receta.id,
+                    idIngredient: item.idIngredient,
+                    baseQuantity: item.baseQuantity,
+                    idSize: item.idSize ?? null,
+                })),
             });
         });
 
