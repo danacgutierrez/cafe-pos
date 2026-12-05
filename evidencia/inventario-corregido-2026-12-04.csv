@@ -1,0 +1,5 @@
+﻿sucursal_id,desde,hasta,insumo_id,insumo,unidad,activo,existencia_actual,minimo_actual,consumo,merma,entradas,salidas,ajustes
+1,2026-11-28,2026-12-04,1,Café molido,g,si,1242,250,0,0,0,0,0
+1,2026-11-28,2026-12-04,2,Leche,ml,si,500,100,0,0,0,0,0
+1,2026-11-28,2026-12-04,3,Vaso,pz,si,200,50,0,0,0,0,0
+1,2026-11-28,2026-12-04,13,QA-UI-20261204 Cacao editado,g,no,80.25,0,0,0,100.5,20.25,2

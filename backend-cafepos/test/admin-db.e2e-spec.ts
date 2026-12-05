@@ -10,12 +10,13 @@ import { JwtAuthGuard } from '../src/auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../src/auth/guards/roles.guard';
 import { DominioExceptionFilter } from '../src/comun/filtros/dominio.filter';
 import { SobreInterceptor } from '../src/comun/interceptores/sobre.interceptor';
+import { fechaDelNegocio, inicioDiaNegocio, siguienteDiaNegocio } from '../src/comun/fechas-negocio';
 
 // HTTP real + Prisma real. No mocks, seed ni cambios a registros existentes.
 describe('Administrador HU 1–8 · MySQL real', () => {
   const prefix = `TEST-ADMIN-${randomUUID().slice(0, 8)}`;
   const password = 'Pruebas2026!';
-  const today = new Date().toISOString().slice(0, 10);
+  const today = fechaDelNegocio();
   let app: INestApplication;
   let db: PrismaService;
   let location: number;
@@ -278,7 +279,8 @@ describe('Administrador HU 1–8 · MySQL real', () => {
     expect(report.waste).toContainEqual(expect.objectContaining({ idIngredient: i.id, quantity: 0.5 }));
     const csv = await api().get('/reports/export').set(auth()).query({ ...range(), type: 'inventory' }).expect(200);
     expect(csv.headers['content-type']).toContain('text/csv');
-    expect(csv.text).toContain(`${i.name},g,1.125`);
+    expect(csv.text).toContain(`${i.name},g,no,`);
+    expect(csv.text).toContain(',1.125,');
     expect(await db.inventoryMovement.findMany({ where: { idIngredient: i.id } })).toEqual(before);
   });
 
@@ -286,6 +288,61 @@ describe('Administrador HU 1–8 · MySQL real', () => {
     await api().get(path).set(auth()).query({ from: '2026-12-04', to: '2026-12-01' }).expect(400);
     await api().get(path).set(auth()).query({ from: '2026-02-30', to: '2026-03-01' }).expect(400);
     await api().get(path).set(auth()).query({ from: '2020-01-01', to: '2026-12-01' }).expect(400);
+  });
+
+  it('Dashboard real: ruta registrada, cifras persistidas y ventas reservadas al admin', async () => {
+    await api().get('/dashboard/summary').expect(401);
+    await api().get('/dashboard/summary').auth(clientToken, { type: 'bearer' }).expect(403);
+    const resumen = (await api().get('/dashboard/summary').set(auth()).expect(200)).body.data;
+    const ventas = (await api().get('/reports/sales').set(auth()).query(range()).expect(200)).body.data;
+    expect(resumen).toMatchObject({
+      idLocation: location, date: today,
+      salesToday: { total: ventas.sales, orders: ventas.orders, averageTicket: ventas.averageTicket },
+    });
+    for (const [estado, campo] of [['PENDING', 'pending'], ['IN_PROGRESS', 'inProgress'], ['READY', 'ready']]) {
+      expect(resumen.counts[campo]).toBe(await db.order.count({ where: { idLocation: location, status: estado } }));
+    }
+    const staff = await api().get('/dashboard/summary').auth(staffToken, { type: 'bearer' }).expect(200);
+    expect(staff.body.data.salesToday).toBeNull();
+    await api().get('/dashboard/summary').auth(staffToken, { type: 'bearer' }).query({ idLocation: otherLocation }).expect(403);
+    await api().get('/dashboard/summary').set(auth()).query({ idLocation: otherLocation }).expect(200);
+    await api().get('/dashboard/summary').set(auth()).query({ idLocation: 2147483647 }).expect(404);
+  });
+
+  it('Historial real: incluye todo el día de Sonora sin arrastrar los días vecinos', async () => {
+    const inicio = inicioDiaNegocio(today).getTime();
+    const fin = siguienteDiaNegocio(today).getTime();
+    const reference = `${prefix}-limites`;
+    await db.auditLog.createMany({ data: [inicio - 1, inicio, fin - 1, fin].map(at => ({
+      at: new Date(at), idLocation: location, userName: prefix, userRole: 'admin',
+      module: 'INVENTORY', action: reference, reference,
+    })) });
+    const q = { ...range(), q: reference };
+    const listado = (await api().get('/audit-log').set(auth()).query(q).expect(200)).body.data;
+    expect(listado.total).toBe(2);
+    expect(listado.items.map((m: { at: string }) => m.at).sort()).toEqual([
+      new Date(inicio).toISOString(), new Date(fin - 1).toISOString(),
+    ]);
+    const csv = await api().get('/audit-log/export').set(auth()).query(q).expect(200);
+    expect(csv.text).toContain(new Date(fin - 1).toISOString());
+    expect(csv.text).not.toContain(new Date(fin).toISOString());
+    const nueva = await order();
+    const ordenes = await api().get('/orders').set(auth()).query({ date: today, q: `#${nueva.id}` }).expect(200);
+    expect(ordenes.body.data.total).toBe(1);
+  });
+
+  it('CSV real: ajustes sin ventas, saldo actual, sucursal e insumos inactivos', async () => {
+    const i = await ingredient();
+    await adjustment(i.id, 'IN', 100.5);
+    await adjustment(i.id, 'OUT', 20.25, 'COUNT_CORRECTION');
+    await api().patch(`/ingredients/${i.id}/active`).set(auth()).send({ isActive: false }).expect(200);
+    const before = await db.inventoryMovement.findMany({ where: { idIngredient: i.id } });
+    const csv = await api().get('/reports/export').set(auth()).query({ ...range(), type: 'inventory' }).expect(200);
+    expect(csv.text).toContain('existencia_actual,minimo_actual,consumo,merma,entradas,salidas,ajustes');
+    expect(csv.text).toContain(`${location},${today},${today},${i.id},${i.name},g,no,80.25,5,0,0,100.5,20.25,2`);
+    expect(await db.inventoryMovement.findMany({ where: { idIngredient: i.id } })).toEqual(before);
+    const otra = await api().get('/reports/export').set(auth()).query({ ...range(), idLocation: otherLocation, type: 'inventory' }).expect(200);
+    expect(otra.text).not.toContain(',80.25,5,0,0,100.5,20.25,2');
   });
 
   it.each(['/ingredients', '/menu/admin/products', '/staff', '/audit-log', '/audit-log/export', '/reports/sales', '/reports/inventory', '/reports/export?type=sales'])('%s: exige sesión y rol administrador', async path => {

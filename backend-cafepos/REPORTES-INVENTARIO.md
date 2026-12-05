@@ -19,8 +19,9 @@ de reportes de inventario.
 puede elegir otra. Sin sucursal asignada ni filtro: **403**. Sucursal inexistente:
 **404**. Identificador no entero positivo o fuera del rango seguro: **400**.
 
-Fechas `YYYY-MM-DD` válidas, inclusivas en UTC (consulta desde las 00:00 del primer
-día hasta antes de las 00:00 del siguiente al último). Sin `to`: hoy UTC. Sin
+Fechas `YYYY-MM-DD` válidas, inclusivas en Sonora (UTC−07, sin horario de verano):
+desde las 00:00 del primer día hasta antes de las 00:00 del siguiente al último.
+Los límites se convierten a instantes UTC para consultar MySQL. Sin `to`: hoy en Sonora. Sin
 `from`: seis días antes de `to`, dando siete días inclusivos. Fechas inválidas,
 `from > to`, rango mayor de 366 días, tipo de exportación inválido o filtros
 desconocidos: **400**. Los errores usan el manejo global de la API.
@@ -74,11 +75,22 @@ con ml sin una conversión explícita.
 
 ## Exportación CSV
 
-Mantiene las columnas acordadas `insumo,unidad,consumo`, con los mismos filtros,
-permisos y consumo que el JSON. No agrega columnas de stock ni merma que el
-contrato de exportación no define. UTF-8 con BOM, saltos CRLF, escape de comillas,
-comas y saltos de línea; protege nombres que podrían ejecutarse como fórmulas en
-hojas de cálculo. Sin registros devuelve solo encabezados.
+Desde la corrección del 04/12/2026 incluye una fila por insumo, con las columnas:
+
+`sucursal_id,desde,hasta,insumo_id,insumo,unidad,activo,existencia_actual,minimo_actual,consumo,merma,entradas,salidas,ajustes`
+
+- Mismos filtros y permisos del JSON; consumo, merma y movimientos corresponden
+  al periodo. `ajustes` cuenta movimientos distintos de `SALE`; `entradas` y
+  `salidas` suman sus cantidades como magnitudes positivas. La merma puede
+  formar parte de las salidas: no se deben sumar estas columnas como categorías
+  mutuamente excluyentes.
+- Existencia y mínimo son **actuales**, leídos de `ingredient_stocks` de la
+  sucursal, no saldos históricos reconstruidos al cierre del periodo.
+- Incluye insumos inactivos y existencias sin movimientos. Para movimientos
+  sin fila de stock, existencia/mínimo/activo quedan vacíos, no se inventa cero.
+- UTF-8 con BOM, CRLF y escape de comillas, comas y saltos de línea; protege
+  texto que podría ejecutarse como fórmula. Cantidades numéricas no se vuelven texto.
+- Sin existencias ni movimientos devuelve solo encabezados.
 
 Respuesta directa, sin sobre JSON:
 
@@ -104,7 +116,7 @@ npm run build
 ```
 
 Las pruebas usan repositorios simulados: verifican cálculo, fracciones,
-insumos inactivos, merma del panel, límites de consulta UTC, permisos HTTP,
+insumos inactivos, merma del panel, límites de consulta de Sonora, permisos HTTP,
 tokens inválidos/revocados, validación y coincidencia JSON/CSV sin requerir base.
 No sustituyen una comprobación contra una instancia real de la base de datos.
 

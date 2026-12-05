@@ -9,6 +9,7 @@ import {
     NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { inicioDiaNegocio, siguienteDiaNegocio } from '../comun/fechas-negocio';
 import { Rol, type PayloadJwt } from '../auth/dominio/usuario';
 import { AuditQueryDto } from '../panel/contrato/administracion.dto';
 import type {
@@ -128,6 +129,9 @@ export class AuditoriaService {
 
     private filtros(q: AuditQueryDto, idLocation: number) {
         const texto = q.q?.trim();
+        if (q.from && q.to && inicioDiaNegocio(q.from) > inicioDiaNegocio(q.to)) {
+            throw new BadRequestException('"from" no puede ser posterior a "to".');
+        }
 
         return {
             idLocation,
@@ -136,8 +140,8 @@ export class AuditoriaService {
             ...(q.from || q.to
                 ? {
                       at: {
-                          ...(q.from ? { gte: this.inicioDelDia(q.from) } : {}),
-                          ...(q.to ? { lte: this.finDelDia(q.to) } : {}),
+                          ...(q.from ? { gte: inicioDiaNegocio(q.from) } : {}),
+                          ...(q.to ? { lt: siguienteDiaNegocio(q.to) } : {}),
                       },
                   }
                 : {}),
@@ -223,18 +227,6 @@ export class AuditoriaService {
     private numeroPositivo(valor: string | undefined, porDefecto: number): number {
         const numero = valor === undefined ? porDefecto : Number(valor);
         return Number.isSafeInteger(numero) && numero > 0 ? numero : porDefecto;
-    }
-
-    private inicioDelDia(fecha: string): Date {
-        const d = new Date(fecha);
-        d.setHours(0, 0, 0, 0);
-        return d;
-    }
-
-    private finDelDia(fecha: string): Date {
-        const d = new Date(fecha);
-        d.setHours(23, 59, 59, 999);
-        return d;
     }
 
     private csv(filas: (string | number | null)[][]): string {

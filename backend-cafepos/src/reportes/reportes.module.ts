@@ -9,5 +9,6 @@ import { ReportesService } from './reportes.service';
     imports: [PrismaModule],
     controllers: [ReportesController],
     providers: [ReportesService, { provide: REPORTES_REPOSITORY, useClass: ReportesPrismaRepository }],
+    exports: [ReportesService],
 })
 export class ReportesModule {}

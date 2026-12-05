@@ -26,7 +26,6 @@ import {
 } from './stubs/ordenes.stub';
 import {
     AuthYoStubController,
-    DashboardStubController,
     LocationsStubController,
     NotificationsStubController,
     PasswordStubController,
@@ -61,7 +60,6 @@ export class PanelStubsDespuesModule {
             controllers: [
                 PasswordStubController,
                 LocationsStubController,
-                DashboardStubController,
                 NotificationsStubController,
                 OrdenesStubController,
                 ClientesStubController,

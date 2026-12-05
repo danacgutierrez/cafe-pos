@@ -178,13 +178,13 @@ export class AuditQueryDto {
 
 export class ReportQueryDto {
     // Rango inclusivo YYYY-MM-DD. Sin valores: los últimos 7 días.
-    @ApiPropertyOptional({ example: '2026-12-01', description: 'Primer día inclusivo (UTC), formato YYYY-MM-DD. Máximo 366 días.' })
+    @ApiPropertyOptional({ example: '2026-12-01', description: 'Primer día inclusivo de Sonora (UTC-07), formato YYYY-MM-DD. Máximo 366 días.' })
     @IsOptional()
     @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'from debe tener formato YYYY-MM-DD' })
     @IsDateString({ strict: true })
     from?: string;
 
-    @ApiPropertyOptional({ example: '2026-12-03', description: 'Último día inclusivo (UTC). Por defecto, hoy.' })
+    @ApiPropertyOptional({ example: '2026-12-03', description: 'Último día inclusivo de Sonora (UTC-07). Por defecto, hoy en Sonora.' })
     @IsOptional()
     @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'to debe tener formato YYYY-MM-DD' })
     @IsDateString({ strict: true })
@@ -197,7 +197,7 @@ export class ReportQueryDto {
 }
 
 export class ReportExportQueryDto extends ReportQueryDto {
-    @ApiProperty({ enum: TIPOS_REPORTE, description: 'sales: ventas diarias (HU 7). inventory: consumo por insumo (HU 8). Ambos consultan el historial real.' })
+    @ApiProperty({ enum: TIPOS_REPORTE, description: 'sales: ventas diarias (HU 7). inventory: consumo, merma, ajustes y existencias actuales por insumo (HU 8).' })
     @IsIn(TIPOS_REPORTE)
     type!: (typeof TIPOS_REPORTE)[number];
 }

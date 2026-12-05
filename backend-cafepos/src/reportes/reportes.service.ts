@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { fechaDelNegocio, inicioDiaNegocio } from '../comun/fechas-negocio';
 import { Rol, type PayloadJwt } from '../auth/dominio/usuario';
 import { ReportQueryDto } from '../panel/contrato/administracion.dto';
 import type { IngredientUnit, InventoryReport, PaymentMethod, RejectionReason, SalesReport } from '../panel/contrato/respuestas';
@@ -33,7 +34,7 @@ export class ReportesService {
         const productos = new Map<number, { idBeverage: number; name: string; units: number }>();
         const metodos: Record<PaymentMethod, number> = { CARD: 0, CASH: 0, TRANSFER: 0 };
         for (const orden of vendidas) {
-            const dia = porDia.get(orden.createdAt.toISOString().slice(0, 10))!;
+            const dia = porDia.get(fechaDelNegocio(orden.createdAt))!;
             dia.total += centavos(orden.total);
             dia.orders++;
             for (const linea of orden.orderDetails) {
@@ -113,13 +114,54 @@ export class ReportesService {
     }
 
     async exportarInventario(q: ReportQueryDto, usuario: PayloadJwt): Promise<string> {
-        const reporte = await this.inventario(q, usuario);
+        const { desde, hasta, dias } = this.rango(q);
+        const idLocation = await this.sucursal(q, usuario);
+        const [movimientos, stocks] = await Promise.all([
+            this.repo.movimientos(idLocation, new Date(desde), new Date(hasta + DIA)),
+            this.repo.existencias(idLocation),
+        ]);
+        const filas = new Map<number, {
+            name: string; unit: string; active: string; stock: number | string; minStock: number | string;
+            consumed: number; waste: number; incoming: number; outgoing: number; adjustments: number;
+        }>();
+        for (const s of stocks) {
+            filas.set(s.idIngredient, {
+                name: s.ingredient.name, unit: s.ingredient.unit, active: s.ingredient.isActive ? 'si' : 'no',
+                stock: s.stock, minStock: s.minStock,
+                consumed: 0, waste: 0, incoming: 0, outgoing: 0, adjustments: 0,
+            });
+        }
+        for (const m of movimientos) {
+            const f = filas.get(m.idIngredient) ?? {
+                name: m.ingredient.name, unit: m.ingredient.unit, active: '', stock: '', minStock: '',
+                consumed: 0, waste: 0, incoming: 0, outgoing: 0, adjustments: 0,
+            };
+            if (m.movementType === 'SALE' && m.quantity < 0) f.consumed -= m.quantity;
+            if (m.quantity < 0 && (m.movementType === 'WASTE' || (m.movementType === 'ADJUSTMENT' && m.reason === 'WASTE'))) {
+                f.waste -= m.quantity;
+            }
+            if (m.movementType !== 'SALE') {
+                f.adjustments++;
+                if (m.quantity > 0) f.incoming += m.quantity;
+                else f.outgoing -= m.quantity;
+            }
+            filas.set(m.idIngredient, f);
+        }
         const celda = (valor: string | number) => {
             // Evita fórmulas al abrir nombres de insumos en una hoja de cálculo.
             const texto = typeof valor === 'string' && /^[\s]*[=+\-@]/.test(valor) ? `'${valor}` : String(valor);
             return /[",\r\n]/.test(texto) ? `"${texto.replace(/"/g, '""')}"` : texto;
         };
-        return '\ufeff' + [['insumo', 'unidad', 'consumo'], ...reporte.consumption.map(f => [f.name, f.unit, f.consumed])]
+        const cantidad = (n: number) => Math.round(n * 1000) / 1000;
+        // Las existencias son ACTUALES, no un saldo histórico inferido al final del rango.
+        // Entradas/salidas y conteo de ajustes excluyen SALE, igual que el reporte JSON.
+        return '\ufeff' + [
+            ['sucursal_id', 'desde', 'hasta', 'insumo_id', 'insumo', 'unidad', 'activo', 'existencia_actual', 'minimo_actual', 'consumo', 'merma', 'entradas', 'salidas', 'ajustes'],
+            ...[...filas.entries()].sort(([a], [b]) => a - b).map(([id, f]) => [
+                idLocation, dias[0], dias[dias.length - 1], id, f.name, f.unit, f.active, f.stock, f.minStock,
+                cantidad(f.consumed), cantidad(f.waste), cantidad(f.incoming), cantidad(f.outgoing), f.adjustments,
+            ]),
+        ]
             .map(f => f.map(celda).join(',')).join('\r\n');
     }
 
@@ -141,18 +183,14 @@ export class ReportesService {
 
     private rango(q: ReportQueryDto) {
         const fecha = (valor: string) => {
-            const n = Date.parse(valor);
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(valor) || !Number.isFinite(n) || new Date(n).toISOString().slice(0, 10) !== valor) {
-                throw new BadRequestException('Las fechas deben ser válidas y tener formato YYYY-MM-DD.');
-            }
-            return n;
+            return inicioDiaNegocio(valor).getTime();
         };
-        const hasta = fecha(q.to ?? new Date().toISOString().slice(0, 10));
+        const hasta = fecha(q.to ?? fechaDelNegocio());
         const desde = q.from === undefined ? hasta - 6 * DIA : fecha(q.from);
         if (desde > hasta) throw new BadRequestException('"from" no puede ser posterior a "to".');
         const cantidad = (hasta - desde) / DIA + 1;
         if (cantidad > 366) throw new BadRequestException('El rango máximo es de 366 días.');
-        const dias = Array.from({ length: cantidad }, (_, i) => new Date(desde + i * DIA).toISOString().slice(0, 10));
+        const dias = Array.from({ length: cantidad }, (_, i) => fechaDelNegocio(new Date(desde + i * DIA)));
         return { desde, hasta, dias };
     }
 }

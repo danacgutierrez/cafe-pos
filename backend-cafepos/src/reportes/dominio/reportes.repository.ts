@@ -27,4 +27,8 @@ export interface ReportesRepository {
     existeSucursal(idLocation: number): Promise<boolean>;
     ordenes(idLocation: number, desde: Date, hastaExclusiva: Date): Promise<OrdenParaReporte[]>;
     movimientos(idLocation: number, desde: Date, hastaExclusiva: Date): Promise<MovimientoParaReporte[]>;
+    existencias(idLocation: number): Promise<{
+        idIngredient: number; stock: number; minStock: number;
+        ingredient: { name: string; unit: string; isActive: boolean };
+    }[]>;
 }

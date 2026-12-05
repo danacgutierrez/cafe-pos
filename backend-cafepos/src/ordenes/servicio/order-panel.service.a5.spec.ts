@@ -156,7 +156,7 @@ describe('OrderPanelService · A5 listado', () => {
             deliveryMode: 'PICKUP',
         });
         expect(consulta.where.createdAt.gte).toBeInstanceOf(Date);
-        expect(consulta.where.createdAt.lte).toBeInstanceOf(Date);
+        expect(consulta.where.createdAt.lt).toBeInstanceOf(Date);
         expect(consulta.where.OR).toEqual(
             expect.arrayContaining([
                 { id: 1 },

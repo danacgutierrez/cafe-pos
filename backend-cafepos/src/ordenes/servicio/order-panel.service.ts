@@ -10,6 +10,7 @@ import {
     NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { inicioDiaNegocio, siguienteDiaNegocio } from '../../comun/fechas-negocio';
 import { AuditoriaService } from '../../auditoria/auditoria.service';
 import { OrdersService } from '../orders.service';
 import { Rol, type PayloadJwt } from '../../auth/dominio/usuario';
@@ -80,8 +81,8 @@ export class OrderPanelService {
             ...(q.date
                 ? {
                       createdAt: {
-                          gte: this.inicioDelDia(q.date),
-                          lte: this.finDelDia(q.date),
+                          gte: inicioDiaNegocio(q.date),
+                          lt: siguienteDiaNegocio(q.date),
                       },
                   }
                 : {}),
@@ -565,15 +566,4 @@ export class OrderPanelService {
         return Number.isSafeInteger(numero) && numero > 0 ? numero : porDefecto;
     }
 
-    private inicioDelDia(fecha: string): Date {
-        const d = new Date(fecha);
-        d.setHours(0, 0, 0, 0);
-        return d;
-    }
-
-    private finDelDia(fecha: string): Date {
-        const d = new Date(fecha);
-        d.setHours(23, 59, 59, 999);
-        return d;
-    }
 }

@@ -18,12 +18,13 @@ describe('HU A7 y A8 · reportes vía HTTP', () => {
     let app: INestApplication;
     let jwt: JwtService;
     const repo = {
-        cuentaDelUsuario: jest.fn(), existeSucursal: jest.fn(), ordenes: jest.fn(), movimientos: jest.fn(),
+        cuentaDelUsuario: jest.fn(), existeSucursal: jest.fn(), ordenes: jest.fn(), movimientos: jest.fn(), existencias: jest.fn(),
     };
     const cuentas = [Rol.admin, Rol.staff, Rol.client].map((rol, i) => ({
         id: i + 1, correo: `${rol}@cafe.test`, rol, isActive: true, tokenVersion: 0,
     }));
     const bandera = process.env.PANEL_STUBS;
+    const cabecera = '\ufeffsucursal_id,desde,hasta,insumo_id,insumo,unidad,activo,existencia_actual,minimo_actual,consumo,merma,entradas,salidas,ajustes';
     const secreto = process.env.JWT_SECRET;
 
     beforeAll(async () => {
@@ -51,6 +52,7 @@ describe('HU A7 y A8 · reportes vía HTTP', () => {
         repo.existeSucursal.mockResolvedValue(true);
         repo.ordenes.mockResolvedValue([]);
         repo.movimientos.mockResolvedValue([]);
+        repo.existencias.mockResolvedValue([]);
         cuentas.forEach(c => { c.isActive = true; c.tokenVersion = 0; });
     });
     afterAll(async () => {
@@ -120,8 +122,8 @@ describe('HU A7 y A8 · reportes vía HTTP', () => {
         const csv = await request(app.getHttpServer()).get(`/reports/export?type=inventory&${query}`).set('Authorization', auth()).expect(200);
         expect(csv.headers['content-type']).toContain('text/csv');
         expect(csv.headers['content-disposition']).toContain('reporte-inventory.csv');
-        expect(csv.text).toBe('\ufeffinsumo,unidad,consumo\r\nMatcha,kg,0.125');
-        expect(repo.movimientos).toHaveBeenCalledWith(2, new Date('2026-12-01T00:00:00Z'), new Date('2026-12-04T00:00:00Z'));
+        expect(csv.text).toBe(cabecera + '\r\n2,2026-12-01,2026-12-03,3,Matcha,kg,,,,0.125,0,0,0,0');
+        expect(repo.movimientos).toHaveBeenCalledWith(2, new Date('2026-12-01T07:00:00Z'), new Date('2026-12-04T07:00:00Z'));
         expect(repo.ordenes).not.toHaveBeenCalled();
     });
 
@@ -197,7 +199,7 @@ describe('HU A7 y A8 · reportes vía HTTP', () => {
         expect(json.body.data).toEqual({ from: '2026-12-03', to: '2026-12-03', idLocation: 1,
             consumption: [], waste: [], adjustments: { count: 0, totalIn: 0, totalOut: 0 } });
         const csv = await request(app.getHttpServer()).get('/reports/export?type=inventory&from=2026-12-03&to=2026-12-03').set('Authorization', auth()).expect(200);
-        expect(csv.text).toBe('\ufeffinsumo,unidad,consumo');
+        expect(csv.text).toBe(cabecera);
         expect(csv.headers['content-type']).toContain('text/csv');
     });
 
@@ -216,6 +218,6 @@ describe('HU A7 y A8 · reportes vía HTTP', () => {
         expect(json.body.data.waste).toEqual([{ idIngredient: 1, name: 'Café', unit: 'kg', quantity: 0.05 }]);
         expect(json.body.data.adjustments).toEqual({ count: 3, totalIn: 5.1, totalOut: 0.05 });
         const csv = await request(app.getHttpServer()).get(`/reports/export?type=inventory&${query}`).set('Authorization', auth()).expect(200);
-        expect(csv.text).toBe('\ufeffinsumo,unidad,consumo\r\nCafé,kg,0.325');
+        expect(csv.text).toBe(cabecera + '\r\n1,2026-12-01,2026-12-03,1,Café,kg,,,,0.325,0.05,5.1,0.05,3');
     });
 });

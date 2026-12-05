@@ -1,6 +1,7 @@
 # Pruebas del administrador con MySQL real
 
-`admin-db.e2e-spec.ts` contiene 23 casos para las ocho historias del PDF:
+`admin-db.e2e-spec.ts` contiene 26 casos para las ocho historias del PDF y las
+regresiones de tablero, filtro de fechas y CSV ampliado:
 
 | HU | Verificaciones |
 | --- | --- |
@@ -16,6 +17,11 @@
 También verifica autenticación/autorización y rangos inválidos de reportes.
 Es una suite de API HTTP, no de interfaz gráfica. Usa los módulos reales de Nest,
 Prisma y MySQL, sin mocks ni stubs (`PANEL_STUBS=false`).
+
+Las regresiones verifican `/dashboard/summary` con permisos admin/staff/cliente,
+las cuatro fronteras de un día de Sonora en la bitácora y exportación de
+existencias/ajustes de insumos inactivos sin consumo. Las fechas son días del
+negocio en UTC−07, independientemente de la zona del servidor.
 
 ## Ejecutar
 

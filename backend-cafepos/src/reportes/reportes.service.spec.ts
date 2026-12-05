@@ -13,7 +13,7 @@ const orden = (datos: Partial<OrdenParaReporte> = {}): OrdenParaReporte => ({
 
 describe('HU A7 · reportes de órdenes', () => {
     const repo = {
-        cuentaDelUsuario: jest.fn(), existeSucursal: jest.fn(), ordenes: jest.fn(), movimientos: jest.fn(),
+        cuentaDelUsuario: jest.fn(), existeSucursal: jest.fn(), ordenes: jest.fn(), movimientos: jest.fn(), existencias: jest.fn(),
     };
     const service = new ReportesService(repo);
     const filtros = { from: '2026-12-01', to: '2026-12-03' };
@@ -62,12 +62,12 @@ describe('HU A7 · reportes de órdenes', () => {
         expect(r.paymentMethods.map(p => p.total)).toEqual([0, 30, 70]);
     });
 
-    it('compara con el periodo anterior de igual duración y usa límites UTC exclusivos', async () => {
+    it('compara con el periodo anterior de igual duración y usa límites de Sonora exclusivos', async () => {
         repo.ordenes.mockResolvedValue([orden(), orden({ total: 50, createdAt: new Date('2026-11-28T00:00:00Z') })]);
         const r = await service.ventas({ ...filtros, idLocation: '2' }, usuario);
         expect(r.salesChangePct).toBe(100);
         expect(r.idLocation).toBe(2);
-        expect(repo.ordenes).toHaveBeenCalledWith(2, new Date('2026-11-28T00:00:00Z'), new Date('2026-12-04T00:00:00Z'));
+        expect(repo.ordenes).toHaveBeenCalledWith(2, new Date('2026-11-28T07:00:00Z'), new Date('2026-12-04T07:00:00Z'));
     });
 
     it('usa los últimos siete días por defecto', async () => {
@@ -113,11 +113,11 @@ describe('HU A7 · reportes de órdenes', () => {
         expect(csv).toBe('\ufefffecha,ventas,ordenes\r\n2026-12-01,0.00,0\r\n2026-12-02,100.00,1\r\n2026-12-03,0.00,0');
     });
 
-    it('incluye el primer y último instante UTC y separa correctamente el periodo anterior', async () => {
+    it('incluye medianoche y última milésima del día de Sonora y separa el periodo anterior', async () => {
         repo.ordenes.mockResolvedValue([
-            orden({ createdAt: new Date('2026-11-30T23:59:59.999Z') }),
-            orden({ createdAt: new Date('2026-12-01T00:00:00.000Z') }),
-            orden({ createdAt: new Date('2026-12-03T23:59:59.999Z') }),
+            orden({ createdAt: new Date('2026-12-01T06:59:59.999Z') }),
+            orden({ createdAt: new Date('2026-12-01T07:00:00.000Z') }),
+            orden({ createdAt: new Date('2026-12-04T06:59:59.999Z') }),
         ]);
         const r = await service.ventas(filtros, usuario);
         expect(r.sales).toBe(200);
@@ -137,7 +137,7 @@ describe('HU A7 · reportes de órdenes', () => {
         jest.useFakeTimers().setSystemTime(new Date('2026-12-03T01:00:00Z'));
         try {
             const inicio = await service.ventas({ from: '2026-12-01' }, usuario);
-            expect([inicio.from, inicio.to, inicio.byDay.length]).toEqual(['2026-12-01', '2026-12-03', 3]);
+            expect([inicio.from, inicio.to, inicio.byDay.length]).toEqual(['2026-12-01', '2026-12-02', 2]);
             const fin = await service.ventas({ to: '2026-02-28' }, usuario);
             expect([fin.from, fin.to, fin.byDay.length]).toEqual(['2026-02-22', '2026-02-28', 7]);
         } finally { jest.useRealTimers(); }

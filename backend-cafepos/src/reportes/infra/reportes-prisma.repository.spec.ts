@@ -4,6 +4,17 @@ import { ReportesPrismaRepository } from './reportes-prisma.repository';
 jest.mock('../../prisma/prisma.service', () => ({ PrismaService: class PrismaService {} }));
 
 describe('Adaptador de lectura de reportes', () => {
+    it('lee existencias actuales por sucursal, también de insumos inactivos', async () => {
+        const prisma = { ingredientStock: { findMany: jest.fn().mockResolvedValue([]) } };
+        const repo = new ReportesPrismaRepository(prisma as unknown as PrismaService);
+        await repo.existencias(2);
+        expect(prisma.ingredientStock.findMany).toHaveBeenCalledWith({
+            where: { idLocation: 2 },
+            select: { idIngredient: true, stock: true, minStock: true,
+                ingredient: { select: { name: true, unit: true, isActive: true } } },
+            orderBy: { idIngredient: 'asc' },
+        });
+    });
     it('HU A8 filtra movimientos por sucursal y periodo sin excluir insumos inactivos ni escribir', async () => {
         const prisma = { inventoryMovement: { findMany: jest.fn().mockResolvedValue([]) } };
         const repo = new ReportesPrismaRepository(prisma as unknown as PrismaService);

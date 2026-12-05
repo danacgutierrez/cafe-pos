@@ -21,15 +21,19 @@ el panel está en **Angular 22** con la misma arquitectura que `gimnasio-admin`:
 
 Requisitos: Node 22 o superior.
 
-1. Levanta el backend (ver el README de la raíz). Mientras haya endpoints en
-   stub, en `backend-cafepos/.env` pon:
+1. Levanta el backend (ver el README de la raíz). Para usar la base MySQL real,
+   en `backend-cafepos/.env` pon:
 
    ```
-   PANEL_STUBS=true
+   PANEL_STUBS=false
    ```
 
    y arranca con `npm run start:dev`. El backend ya permite CORS desde
    `http://localhost:5174`.
+
+   El tablero `/dashboard/summary` ya es real. Los filtros de fechas usan días
+   de Sonora (UTC−07); las ventas agregadas solo son visibles para admin.
+   El CSV de inventario incluye consumo, merma, ajustes y existencias actuales.
 
 2. En otra terminal:
 

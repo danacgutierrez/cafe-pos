@@ -105,7 +105,7 @@ export interface DashboardSummary {
     idLocation: number;
     date: string;                           // YYYY-MM-DD
     counts: { pending: number; inProgress: number; ready: number; completedToday: number };
-    salesToday: { total: number; averageTicket: number; orders: number };
+    salesToday: { total: number; averageTicket: number; orders: number } | null; // null para staff (RN-47)
     attention: AttentionItem[];
     inventoryAlerts: InventoryAlert[];
 }

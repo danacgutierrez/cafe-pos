@@ -29,6 +29,17 @@ export class ReportesPrismaRepository implements ReportesRepository {
         });
     }
 
+    existencias(idLocation: number) {
+        return this.prisma.ingredientStock.findMany({
+            where: { idLocation },
+            select: {
+                idIngredient: true, stock: true, minStock: true,
+                ingredient: { select: { name: true, unit: true, isActive: true } },
+            },
+            orderBy: { idIngredient: 'asc' },
+        });
+    }
+
     ordenes(idLocation: number, desde: Date, hastaExclusiva: Date) {
         return this.prisma.order.findMany({
             where: { idLocation, createdAt: { gte: desde, lt: hastaExclusiva } },

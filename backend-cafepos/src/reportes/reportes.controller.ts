@@ -14,19 +14,19 @@ export class ReportesController {
     constructor(private readonly service: ReportesService) {}
 
     @Get('sales')
-    @ApiOperation({ summary: 'Ventas reales por sucursal y rango inclusivo de fechas UTC (máximo 366 días)' })
+    @ApiOperation({ summary: 'Ventas reales por sucursal y días inclusivos de Sonora UTC-07 (máximo 366 días)' })
     sales(@Query() q: ReportQueryDto, @UsuarioActual() usuario: PayloadJwt) {
         return this.service.ventas(q, usuario);
     }
 
     @Get('inventory')
-    @ApiOperation({ summary: 'Consumo, merma y ajustes reales por sucursal y fechas UTC (máximo 366 días)' })
+    @ApiOperation({ summary: 'Consumo, merma y ajustes reales por sucursal y días de Sonora (máximo 366 días)' })
     inventory(@Query() q: ReportQueryDto, @UsuarioActual() usuario: PayloadJwt) {
         return this.service.inventario(q, usuario);
     }
 
     @Get('export')
-    @ApiOperation({ summary: 'Exportar ventas diarias o consumo de insumos como CSV' })
+    @ApiOperation({ summary: 'CSV de ventas diarias o inventario: consumo, merma, ajustes y existencias actuales' })
     async export(@Query() q: ReportExportQueryDto, @UsuarioActual() usuario: PayloadJwt,
         @Res() res: Response): Promise<void> {
         const csv = q.type === 'inventory'

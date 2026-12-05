@@ -39,7 +39,7 @@ Swagger se encuentra en `/docs`.
 
 - Solo admin: sin JWT, inválido o vencido → **401**; staff o cliente → **403**.
   También se comprueba el rol vigente y estado de la cuenta al generar el reporte.
-- `from` y `to`: fechas válidas `YYYY-MM-DD`, inclusivas, por día UTC y fecha de
+- `from` y `to`: fechas válidas `YYYY-MM-DD`, inclusivas, por día de Sonora (UTC−07) y fecha de
   creación de la orden (no fecha programada ni fecha de pago).
 - Sin fechas: hoy y seis días anteriores. Solo `to`: los siete días hasta esa
   fecha. Solo `from`: desde esa fecha hasta hoy. Máximo 366 días.

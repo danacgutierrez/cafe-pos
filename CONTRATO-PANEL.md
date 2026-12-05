@@ -85,13 +85,18 @@ Si `mustChangePassword` es `true`, el front manda a cambiar la contraseña.
 
 | Método y ruta | Roles | Entrada | Respuesta | Estado |
 | --- | --- | --- | --- | --- |
-| `GET /dashboard/summary` | S, A | `?idLocation` | `DashboardSummary` | Stub |
+| `GET /dashboard/summary` | S, A | `?idLocation` | `DashboardSummary` | Real |
 | `GET /notifications` | S, A | `?idLocation` | `PanelNotification[]` | Stub |
 | `PATCH /notifications/:id/read` | S, A | — | `Mensaje` | Stub |
 
 `attention[].action` dice qué botón mostrar: `DELIVER` (Entregar), `CHARGE`
 (Cobrar → `POST /payments`), `ACCEPT` (Aceptar → `PATCH /orders/:id/status`).
 Sugerencia: consultar notificaciones y dashboard cada 15 a 30 segundos.
+
+El tablero consulta MySQL, incluso con los stubs habilitados. Cuenta órdenes
+activas, entregas del día de Sonora, alertas de insumos activos y pendientes de
+atención. `salesToday` es `null` para staff (RN-47); solo administradores reciben
+ventas, ticket promedio y número de ventas, con las reglas de `/reports/sales`.
 
 ### Órdenes
 
@@ -223,7 +228,7 @@ se ve en el menú del portal del cliente. Requiere las migraciones
 - Sin `from`/`to` los reportes usan los últimos 7 días. `from` > `to`: **400**.
 - Ventas reales con o sin `PANEL_STUBS`: órdenes cubiertas por pagos aprobados,
   excluyendo canceladas/rechazadas. Se usa `orders.total` congelado, nunca el precio
-  actual del catálogo. Periodos por `createdAt`, fechas inclusivas en UTC, máximo
+  actual del catálogo. Periodos por `createdAt`, fechas inclusivas de Sonora (UTC−07), máximo
   366 días. Los días sin ventas aparecen con ceros.
 - `salesChangePct` compara con el periodo anterior de la misma duración; es `null`
   si aquel periodo no tiene ventas. Pagos pendientes, rechazados y reembolsados no
@@ -232,14 +237,19 @@ se ve en el menú del portal del cliente. Requiere las migraciones
   mismos filtros y reglas del reporte. No modifica registros históricos.
 - Detalles y decisiones de cálculo: `backend-cafepos/REPORTES-ORDENES.md`.
 - Inventario real con o sin `PANEL_STUBS`: historial de movimientos por sucursal,
-  fechas inclusivas UTC y máximo 366 días. Incluye insumos desactivados; no modifica
+  fechas inclusivas de Sonora y máximo 366 días. Incluye insumos desactivados; no modifica
   ni elimina movimientos (RN-30, RN-50).
 - `consumption`: salidas `SALE` agrupadas por insumo. `waste`: salidas `WASTE` y
   ajustes `ADJUSTMENT` con motivo `WASTE`. `adjustments`: cantidad y entradas/salidas
   de todos los movimientos distintos de `SALE`, como en el contrato original.
-- CSV de inventario: BOM UTF-8, columnas `insumo,unidad,consumo`, mismo consumo y
-  filtros del JSON; conserva hasta tres decimales. Las existencias actuales,
-  alertas, cobertura y sugerencias se consultan en `GET /inventory` (RN-32–34).
+- Historial y órdenes usan el mismo día de Sonora: inicio inclusivo y siguiente
+  medianoche exclusiva, sin depender del TZ del servidor ni cambiar registros.
+- CSV de inventario: BOM UTF-8, columnas
+  `sucursal_id,desde,hasta,insumo_id,insumo,unidad,activo,existencia_actual,minimo_actual,consumo,merma,entradas,salidas,ajustes`.
+  Mismos filtros y consumo del JSON, movimientos redondeados a tres decimales;
+  existencias y mínimos **actuales**, no históricos. Incluye inactivos y stocks
+  sin movimientos. `ajustes` cuenta movimientos no `SALE`; entradas/salidas son
+  sus magnitudes positivas. Alertas, cobertura y sugerencias: `GET /inventory`.
 - Detalles y ejemplos: `backend-cafepos/REPORTES-INVENTARIO.md`.
 
 ## Lo que el backend real tiene que agregar (y el stub solo simula)

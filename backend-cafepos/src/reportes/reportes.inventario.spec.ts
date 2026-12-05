@@ -11,19 +11,21 @@ const movimiento = (datos: Partial<MovimientoParaReporte> = {}): MovimientoParaR
 });
 
 describe('HU A8 · reportes de inventario', () => {
-    const repo = { cuentaDelUsuario: jest.fn(), existeSucursal: jest.fn(), ordenes: jest.fn(), movimientos: jest.fn() };
+    const repo = { cuentaDelUsuario: jest.fn(), existeSucursal: jest.fn(), ordenes: jest.fn(), movimientos: jest.fn(), existencias: jest.fn() };
+    const cabecera = '\ufeffsucursal_id,desde,hasta,insumo_id,insumo,unidad,activo,existencia_actual,minimo_actual,consumo,merma,entradas,salidas,ajustes';
     const service = new ReportesService(repo);
     beforeEach(() => {
         jest.resetAllMocks();
         repo.cuentaDelUsuario.mockResolvedValue({ idLocation: 1, rol: Rol.admin, isActive: true });
         repo.existeSucursal.mockResolvedValue(true);
         repo.movimientos.mockResolvedValue([]);
+        repo.existencias.mockResolvedValue([]);
     });
 
     it('devuelve el contrato vacío y exporta solo encabezados cuando no hay movimientos', async () => {
         expect(await service.inventario(filtros, usuario)).toEqual({ ...filtros, idLocation: 1,
             consumption: [], waste: [], adjustments: { count: 0, totalIn: 0, totalOut: 0 } });
-        expect(await service.exportarInventario(filtros, usuario)).toBe('\ufeffinsumo,unidad,consumo');
+        expect(await service.exportarInventario(filtros, usuario)).toBe(cabecera);
     });
 
     it('acumula consumo bruto, merma directa y por motivo, entradas, devoluciones y correcciones sin modificar el historial', async () => {
@@ -56,10 +58,10 @@ describe('HU A8 · reportes de inventario', () => {
         expect(r.waste.map(f => [f.idIngredient, f.quantity])).toEqual([[1, 0.002], [2, 0.002], [3, 0.002]]);
     });
 
-    it('usa una lectura por sucursal con ambos días inclusivos en UTC', async () => {
+    it('usa una lectura por sucursal con ambos días inclusivos en Sonora', async () => {
         await service.inventario({ ...filtros, idLocation: '2' }, usuario);
         expect(repo.movimientos).toHaveBeenCalledTimes(1);
-        expect(repo.movimientos).toHaveBeenCalledWith(2, new Date('2026-12-01T00:00:00Z'), new Date('2026-12-04T00:00:00Z'));
+        expect(repo.movimientos).toHaveBeenCalledWith(2, new Date('2026-12-01T07:00:00Z'), new Date('2026-12-04T07:00:00Z'));
     });
 
     it('usa siete días por defecto y admite un año bisiesto', async () => {
@@ -100,7 +102,7 @@ describe('HU A8 · reportes de inventario', () => {
             movimiento({ idIngredient: 2, ingredient: { name: '=1+1', unit: 'g' }, quantity: -0.001 }),
         ]);
         const csv = await service.exportarInventario(filtros, usuario);
-        expect(csv).toBe('\ufeffinsumo,unidad,consumo\r\n"Té, ""verde""\r\norgánico",kg,0.125\r\n\'=1+1,g,0.001');
+        expect(csv).toBe(cabecera + '\r\n1,2026-12-01,2026-12-03,1,"Té, ""verde""\r\norgánico",kg,,,,0.125,0,0,0,0\r\n1,2026-12-01,2026-12-03,2,\'=1+1,g,,,,0.001,0,0,0,0');
     });
 
     it('cuenta una merma una sola vez aunque su tipo y motivo sean WASTE', async () => {
@@ -144,7 +146,7 @@ describe('HU A8 · reportes de inventario', () => {
     ])('protege el nombre %s al exportar sin alterar el JSON', async (name, esperado) => {
         repo.movimientos.mockResolvedValue([movimiento({ ingredient: { name, unit: 'kg' } })]);
         expect((await service.inventario(filtros, usuario)).consumption[0].name).toBe(name);
-        expect(await service.exportarInventario(filtros, usuario)).toBe(`\ufeffinsumo,unidad,consumo\r\n${esperado},kg,0.125`);
+        expect(await service.exportarInventario(filtros, usuario)).toBe(`${cabecera}\r\n1,2026-12-01,2026-12-03,1,${esperado},kg,,,,0.125,0,0,0,0`);
     });
 
     it('repite la consulta y refleja nuevos movimientos sin guardar un reporte obsoleto', async () => {
@@ -163,10 +165,27 @@ describe('HU A8 · reportes de inventario', () => {
     it('resuelve from o to individualmente y acepta un periodo de un solo día', async () => {
         jest.useFakeTimers().setSystemTime(new Date('2026-12-04T00:30:00Z'));
         try {
-            expect(await service.inventario({ from: '2026-12-01' }, usuario)).toMatchObject({ from: '2026-12-01', to: '2026-12-04' });
+            expect(await service.inventario({ from: '2026-12-01' }, usuario)).toMatchObject({ from: '2026-12-01', to: '2026-12-03' });
             expect(await service.inventario({ to: '2026-03-01' }, usuario)).toMatchObject({ from: '2026-02-23', to: '2026-03-01' });
             await service.inventario({ from: '2026-12-03', to: '2026-12-03' }, usuario);
-            expect(repo.movimientos).toHaveBeenLastCalledWith(1, new Date('2026-12-03T00:00:00Z'), new Date('2026-12-04T00:00:00Z'));
+            expect(repo.movimientos).toHaveBeenLastCalledWith(1, new Date('2026-12-03T07:00:00Z'), new Date('2026-12-04T07:00:00Z'));
         } finally { jest.useRealTimers(); }
+    });
+
+    it('exporta ajustes sin ventas, existencias actuales e insumos inactivos o sin movimientos', async () => {
+        repo.movimientos.mockResolvedValue([
+            movimiento({ movementType: 'ENTRY', quantity: 100.5 }),
+            movimiento({ movementType: 'ADJUSTMENT', reason: 'COUNT_CORRECTION', quantity: -20.25 }),
+            movimiento({ movementType: 'WASTE', quantity: -0.125 }),
+        ]);
+        repo.existencias.mockResolvedValue([
+            { idIngredient: 1, stock: 80.125, minStock: 5, ingredient: { name: 'Matcha inactivo', unit: 'kg', isActive: false } },
+            { idIngredient: 2, stock: 9, minStock: 1, ingredient: { name: 'Vaso', unit: 'pz', isActive: true } },
+        ]);
+        const csv = await service.exportarInventario(filtros, usuario);
+        expect(csv).toBe(cabecera +
+            '\r\n1,2026-12-01,2026-12-03,1,Matcha inactivo,kg,no,80.125,5,0,0.125,100.5,20.375,3' +
+            '\r\n1,2026-12-01,2026-12-03,2,Vaso,pz,si,9,1,0,0,0,0,0');
+        expect(repo.existencias).toHaveBeenCalledWith(1);
     });
 });

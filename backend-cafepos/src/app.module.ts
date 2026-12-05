@@ -17,6 +17,7 @@ import { StatusModule } from './estados/modulo/status.module';
 import { AuditoriaModule } from './auditoria/auditoria.module';
 import { UploadsModule } from './uploads/uploads.module';
 import { ReportesModule } from './reportes/reportes.module';
+import { DashboardModule } from './dashboard/dashboard.module';
 import { PanelStubsAntesModule, PanelStubsDespuesModule } from './panel/panel-stubs.module';
 
 @Module({
@@ -38,6 +39,7 @@ import { PanelStubsAntesModule, PanelStubsDespuesModule } from './panel/panel-st
     AuditoriaModule,
     UploadsModule,
     ReportesModule,
+    DashboardModule,
     PrismaModule,
     // Rutas nuevas del panel (solo con PANEL_STUBS=true). Va AL FINAL.
     PanelStubsDespuesModule.registrar(),

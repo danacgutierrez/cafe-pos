@@ -8,6 +8,7 @@ import { Pipe, type PipeTransform } from '@angular/core';
 const PESOS = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const PESOS_EXACTO = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const NUMERO = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 3 });
+const ZONA_NEGOCIO = 'America/Hermosillo';
 
 export function dinero(n: number | null | undefined, exacto = false): string {
   if (n === null || n === undefined || Number.isNaN(n)) return '—';
@@ -38,32 +39,29 @@ export function minutosDesde(iso: string | null | undefined, ahora = Date.now())
 
 export function hora(iso: string | null | undefined): string {
   if (!iso) return '—';
-  return new Date(iso).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false });
+  return new Date(iso).toLocaleTimeString('es-MX', { timeZone: ZONA_NEGOCIO, hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
 export function fechaHora(iso: string | null | undefined): string {
   if (!iso) return '—';
-  return new Date(iso).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+  return new Date(iso).toLocaleString('es-MX', { timeZone: ZONA_NEGOCIO, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
 /** "Jueves 26 de noviembre" */
 export function fechaLarga(d: Date | string = new Date()): string {
-  const fecha = typeof d === 'string' ? new Date(`${d}T12:00:00`) : d;
-  const texto = fecha.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
+  const fecha = typeof d === 'string' ? new Date(`${d}T12:00:00-07:00`) : d;
+  const texto = fecha.toLocaleDateString('es-MX', { timeZone: ZONA_NEGOCIO, weekday: 'long', day: 'numeric', month: 'long' });
   return texto.charAt(0).toUpperCase() + texto.slice(1).replace(',', '');
 }
 
-/** YYYY-MM-DD en hora local (no UTC: a las 7 p.m. en Sonora UTC ya es mañana). */
+/** YYYY-MM-DD del negocio, aunque el operador esté en otra zona horaria. */
 export function isoDia(d: Date = new Date()): string {
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${d.getFullYear()}-${mm}-${dd}`;
+  return new Date(d.getTime() - 7 * 3_600_000).toISOString().slice(0, 10);
 }
 
 export function sumarDias(d: Date, dias: number): Date {
-  const copia = new Date(d);
-  copia.setDate(copia.getDate() + dias);
-  return copia;
+  // Sonora no cambia de horario; sumar días no depende del DST del navegador.
+  return new Date(d.getTime() + dias * 86_400_000);
 }
 
 export function iniciales(nombre: string | null | undefined): string {

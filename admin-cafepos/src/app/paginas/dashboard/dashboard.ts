@@ -94,20 +94,22 @@ import { HacePipe, MonedaPipe, NumeroPipe, fechaLarga, hace, minutosDesde } from
             <app-vacio titulo="Todo en orden" texto="No hay órdenes esperando. Las que lleguen aparecerán aquí solas." icono="palomita" />
           }
 
+          @if (r.salesToday; as ventas) {
           <div class="metricas" style="margin-top:auto">
             <div class="metrica">
               <p class="apagado">Ventas hoy</p>
-              <p class="metrica__valor num">{{ r.salesToday.total | moneda }}</p>
+              <p class="metrica__valor num">{{ ventas.total | moneda }}</p>
             </div>
             <div class="metrica">
               <p class="apagado">Ticket promedio</p>
-              <p class="metrica__valor num">{{ r.salesToday.averageTicket | moneda }}</p>
+              <p class="metrica__valor num">{{ ventas.averageTicket | moneda }}</p>
             </div>
             <div class="metrica">
               <p class="apagado">Órdenes</p>
-              <p class="metrica__valor num">{{ r.salesToday.orders }}</p>
+              <p class="metrica__valor num">{{ ventas.orders }}</p>
             </div>
           </div>
+          }
         </section>
 
         <div style="display:flex;flex-direction:column;gap:16px">
