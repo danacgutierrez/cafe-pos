@@ -19,17 +19,17 @@ el panel está en **Angular 22** con la misma arquitectura que `gimnasio-admin`:
 
 ## Cómo levantarlo
 
-Requisitos: Node 22 o superior.
+Requisitos: **Node.js 24.15.0 o posterior de la rama 24 LTS** y npm
+(versión común recomendada para los tres proyectos). MySQL 8 debe estar iniciado.
+Los comandos siguientes usan PowerShell y parten de la raíz `cafe-pos`.
 
-1. Levanta el backend (ver el README de la raíz). Todas las rutas del panel
-   son reales: aplica las migraciones y arranca.
+1. Prepara e inicia el backend siguiendo su [README](../backend-cafepos/README.md):
+   instala dependencias, configura `.env`, genera Prisma y aplica las migraciones.
+   Para cuentas de demostración, sigue también el paso del seed.
 
-   ```bash
-   cd backend-cafepos
-   npx prisma migrate deploy
-   npx prisma generate
-   npm run start:dev
-   ```
+   **Advertencia:** el seed elimina datos existentes de múltiples tablas antes de
+   cargar los de demostración. No lo ejecutes en cada arranque ni sobre datos que
+   quieras conservar. Mantén el backend ejecutándose en su propia terminal.
 
    El backend ya permite CORS desde `http://localhost:5174`. Los filtros de
    fechas usan días de Sonora (UTC−07); las ventas agregadas solo las ve el admin.
@@ -37,9 +37,9 @@ Requisitos: Node 22 o superior.
 
 2. En otra terminal:
 
-   ```bash
+   ```powershell
    cd admin-cafepos
-   npm install
+   npm ci
    npm start          # ng serve en http://localhost:5174
    ```
 
@@ -48,11 +48,20 @@ Requisitos: Node 22 o superior.
    | Cuenta | Contraseña | Rol |
    | --- | --- | --- |
    | `admin@itson.mx` | `cafeteria2026` | admin |
-   | `barista@itson.mx` | `cafeteria2026` | staff |
+    | `barista@itson.mx` | `cafeteria2026` | staff |
+
+   Estas cuentas son solo para desarrollo local y requieren haber ejecutado el seed.
+
+### Arranques posteriores
+
+Con MySQL y el backend iniciados, ejecuta `npm start` dentro de `admin-cafepos`.
+No es necesario iniciar el portal React. Detén el panel con `Ctrl+C`.
+Tras cambios del lockfile, vuelve a ejecutar `npm ci`.
 
 ### Apuntarlo a otro servicio
 
-La URL del backend está en **`src/app/config.ts`**:
+El panel no requiere un archivo `.env`. La URL del backend está en
+**`src/app/config.ts`**:
 
 ```ts
 export const API_URL = 'http://localhost:3000';
@@ -61,7 +70,7 @@ export const API_URL = 'http://localhost:3000';
 Cámbiala ahí (por ejemplo `http://192.168.1.20:3000`) y, si el panel corre en
 otro origen, agrégalo a `CORS_ORIGINS` en el `.env` del backend
 (separado por comas). Ahí mismo están `REFRESCO_MS` (cada cuánto se actualizan
-solas las pantallas en vivo, 20 s) y la meta de preparación.
+   solas las pantallas en vivo, 20 s) y la meta de preparación.
 
 ### Compilar
 

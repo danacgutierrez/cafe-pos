@@ -1,95 +1,190 @@
-BACKEND:
+# Café POS
 
+Sistema de punto de venta con tres proyectos que se ejecutan por separado:
 
+| Proyecto | Tecnología | URL local | Documentación |
+| --- | --- | --- | --- |
+| `backend-cafepos` | NestJS, Prisma y MySQL | http://localhost:3000 | [README del backend](backend-cafepos/README.md) |
+| `frontend-cafepos` | React y Vite (portal del cliente) | http://localhost:5173 | [README del frontend](frontend-cafepos/README.md) |
+| `admin-cafepos` | Angular (panel de personal y administradores) | http://localhost:5174 | [README del panel](admin-cafepos/README.md) |
 
-Es necesario tener instalado MySQL80 pues es la base de datos que se utiliza. También
-VSCode, ya que es el editor en el cual está la extensión CLIENT Rest para las pruebas.
+## Requisitos
 
-1.- Entrar dentro de la raíz "backend-cafepos"
+- **Node.js 24 LTS, versión 24.15.0 o posterior de la rama 24**, y npm. Esta versión cubre los requisitos de los tres proyectos.
+- **MySQL 8** instalado y en ejecución, con un usuario que pueda crear la base y aplicar sus migraciones.
+- Tres terminales: una por aplicación. El backend debe estar disponible para usar ambos portales.
 
-2.- Ejecutar el comando: npm install
+Comprueba las herramientas:
 
-3.- Cambiar el nombre del archivo ".env.ejemplo" a ".env" y cambiar la palabra "contraseña"
+```powershell
+node --version
+npm --version
+```
 
-&#x20;   por la contraseña de la base de datos MySQL
+Los comandos siguientes usan **PowerShell**. Cada sección comienza desde la carpeta raíz `cafe-pos`; no ejecutes `npm ci` en la raíz, sino dentro de cada proyecto.
 
-3.- Ejecutar el comando: npx prisma generate
+## 1. Backend
 
-4.- Ejecutar el comando: npx prisma db seed
+### Instalar dependencias
 
-5.- Ejecutar el comando: npm run start:dev
+En la primera terminal:
 
-6.- Instalar o tener instalada la extensión REST Client de VSCode para poder ejecutar
+```powershell
+cd backend-cafepos
+npm ci
+```
 
-&#x20;   las peticiones HTTP del archivo "peticiones.http"
+### Configurar el entorno
 
+Crea un archivo **`backend-cafepos/.env`** con este contenido de ejemplo. Si ya existe, revisa sus valores sin sobrescribir tu configuración:
 
+```dotenv
+DATABASE_URL="mysql://root:TU_PASSWORD@localhost:3306/cafe_pos"
+JWT_SECRET="REEMPLAZAR_POR_UN_SECRETO_ALEATORIO"
+PORT=3000
+CORS_ORIGINS="http://localhost:5173,http://localhost:5174"
+PANEL_URL="http://localhost:5174"
+```
 
-FRONTEND:
+- Ajusta usuario, contraseña, host, puerto y nombre de la base en `DATABASE_URL`. Usa una base exclusiva de desarrollo.
+- Codifica los caracteres especiales del usuario o contraseña para una URL; por ejemplo, `@` se escribe `%40`.
+- Puedes generar un secreto y copiar el resultado a `JWT_SECRET` con:
 
-1. Entrar en la carpeta `frontend-cafepos`.
+  ```powershell
+  node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+  ```
 
-2. Instalar las dependencias:
+No hay una plantilla `.env.ejemplo` del backend: el archivo se crea manualmente. No subas archivos `.env` ni secretos al repositorio.
 
-   npm ci
+### Preparar la base de datos
 
-3. Copiar el archivo `.env.example` como `.env`.
+Con MySQL iniciado y desde `backend-cafepos`:
 
-   En PowerShell:
+```powershell
+npx prisma generate
+npx prisma migrate deploy
+```
 
-   Copy-Item .env.example .env
+Las migraciones crean el esquema y las tablas. Si la base todavía no existe, Prisma puede crearla cuando el usuario tiene permisos; de lo contrario, créala previamente en MySQL:
 
-4. Configurar `VITE_API_URL` con la URL del backend.
-   Para desarrollo local:
+```sql
+CREATE DATABASE IF NOT EXISTS cafe_pos CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
 
-   VITE_API_URL=http://localhost:3000
+**Solo para inicializar una base de desarrollo con datos de demostración:**
 
-   Si no se define esta variable, Vite utiliza
-   http://localhost:3000 como valor predeterminado.
+> **Advertencia:** el seed elimina datos existentes de múltiples tablas antes de cargarlos de nuevo. No lo ejecutes sobre una base con información que quieras conservar ni como parte del arranque diario.
 
-5. Verificar que el backend se encuentre en ejecución.
+```powershell
+npx prisma db seed
+```
 
-6. Iniciar el frontend:
+### Iniciar la API
 
-   npm run dev
+```powershell
+npm run start:dev
+```
 
-7. Abrir http://localhost:5173/ en el navegador.
+- API: http://localhost:3000
+- Documentación Swagger: http://localhost:3000/docs
+- Opcional: instala **REST Client** en VS Code para ejecutar `backend-cafepos/peticiones.http` y `backend-cafepos/peticiones-panel.http`. No es necesario para arrancar el sistema.
 
-### Verificaciones del frontend
+## 2. Frontend del cliente
 
-Compilar el proyecto:
+En una **segunda terminal**, desde la raíz:
 
-    npm run build
+```powershell
+cd frontend-cafepos
+npm ci
+Copy-Item .env.example .env
+```
 
-Revisar la calidad del código:
+Copia la plantilla solo si todavía no tienes `.env`. Su contenido para desarrollo local es:
 
-    npm run lint
+```dotenv
+VITE_API_URL=http://localhost:3000
+```
 
-Ejecutar las pruebas automatizadas (Node.js 24):
+Con el backend en ejecución:
 
-    node --test tests/errores.test.mjs
+```powershell
+npm run dev
+```
 
-Los archivos `.env` locales no deben subirse al repositorio.
-El archivo `.env.example` sirve como plantilla de configuración.
+Abre http://localhost:5173/. Si cambias `.env`, reinicia Vite. Sin `VITE_API_URL`, se utiliza `http://localhost:3000`.
 
-PANEL ADMINISTRATIVO (staff y administradores):
+## 3. Panel administrativo
 
-El panel es una tercera aplicación, en Angular, en la carpeta `admin-cafepos`.
-Consume el mismo backend e incluye acceso de administrador, listado, alta,
-detalle, edición y desactivación de staff (A4 · Personal).
+En una **tercera terminal**, desde la raíz:
 
-1. Arranca el backend contra MySQL. Ya no hay stubs: aplica las migraciones
-   (`npx prisma migrate deploy`) y corre `npm run start:dev`.
+```powershell
+cd admin-cafepos
+npm ci
+npm start
+```
 
-2. Instala y arranca el panel:
+Abre http://localhost:5174/. Usa el mismo backend y la misma base de datos que el portal del cliente; no requiere ejecutar el frontend React.
 
-   cd admin-cafepos
-   npm install
-   npm start
+La API se configura en `admin-cafepos/src/app/config.ts`:
 
-3. Abrir http://localhost:5174/ y entrar con `admin@itson.mx` o
-   `barista@itson.mx` (contraseña `cafeteria2026`).
+```typescript
+export const API_URL = 'http://localhost:3000';
+```
 
-La URL del backend se cambia en `admin-cafepos/src/app/config.ts` (`API_URL`).
-Detalles, roles y atajos: `admin-cafepos/README.md`. Mapa de pantallas y
-tabla de casos de uso: `admin-cafepos/MAPA-DE-PANTALLAS.md`.
+El panel no utiliza un archivo `.env` para esta URL. Si cambias el origen de cualquiera de los portales, actualiza también `CORS_ORIGINS` en el `.env` del backend y reinicia la API.
+
+### Cuentas de demostración
+
+Disponibles después de ejecutar el seed; contraseña para todas: **`cafeteria2026`**. Son solo para desarrollo local.
+
+| Aplicación | Cuenta | Rol |
+| --- | --- | --- |
+| Portal del cliente | `karla@itson.mx` | Cliente |
+| Panel administrativo | `barista@itson.mx` | Staff |
+| Panel administrativo | `admin@itson.mx` | Administrador |
+
+## Arranques posteriores
+
+Con las dependencias y el entorno ya preparados, inicia MySQL y ejecuta cada bloque en una terminal distinta, desde la raíz:
+
+```powershell
+cd backend-cafepos
+npm run start:dev
+```
+
+```powershell
+cd frontend-cafepos
+npm run dev
+```
+
+```powershell
+cd admin-cafepos
+npm start
+```
+
+Tras actualizar el código, ejecuta `npm ci` en los proyectos cuyo lockfile cambió. Si hay cambios de Prisma, ejecuta `npx prisma generate` y `npx prisma migrate deploy` en el backend antes de arrancarlo. **No repitas el seed** salvo que quieras reinicializar los datos de demostración.
+
+Detén cada aplicación con `Ctrl+C`.
+
+## Verificaciones
+
+Ejecuta los comandos dentro de la carpeta indicada:
+
+| Proyecto | Comando | Propósito |
+| --- | --- | --- |
+| Backend | `npm run build` | Compilar NestJS |
+| Backend | `npm test -- --runInBand` | Pruebas unitarias |
+| Frontend | `npm run build` | Compilar React |
+| Frontend | `npm run lint` | Revisar el código |
+| Frontend | `node --test tests/errores.test.mjs` | Pruebas de errores |
+| Panel | `npm run build` | Compilar Angular |
+
+Para pruebas del backend con MySQL real, consulta [la guía de pruebas](backend-cafepos/test/README.md).
+
+## Problemas frecuentes
+
+- **Error de conexión a MySQL:** verifica que el servicio esté iniciado y que `DATABASE_URL` tenga credenciales, puerto y permisos correctos.
+- **Tablas o cliente Prisma faltantes:** ejecuta `npx prisma generate` y `npx prisma migrate deploy` dentro del backend.
+- **Migraciones fallidas en una base existente:** revisa `npx prisma migrate status`; no borres la base ni reinicies los datos para ocultar el error.
+- **Error de CORS o de conexión desde los portales:** revisa la URL de la API y `CORS_ORIGINS`. Si un puerto está ocupado, libéralo o ajusta las URLs y los orígenes permitidos al puerto realmente utilizado.
+- **Node incompatible:** utiliza la versión recomendada y vuelve a instalar las dependencias con `npm ci`.
