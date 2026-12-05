@@ -72,7 +72,7 @@ import { MonedaPipe } from '../../utilidades/formato';
         <div class="tabla-marco">
           <table class="tabla">
             <thead>
-              <tr><th></th><th>Producto</th><th class="der">Precio base</th><th>Receta</th><th>Disponibilidad</th><th>Visible en la app</th><th></th></tr>
+              <tr><th></th><th>Producto</th><th class="der">Precio base</th><th>Receta</th><th>Disponibilidad</th><th>{{ estado() === 'active' ? 'Desactivar' : estado() === 'inactive' ? 'Activar' : 'Activar / Desactivar' }}</th><th></th></tr>
             </thead>
             <tbody>
               @for (p of productos.datos() ?? []; track p.id) {
@@ -96,7 +96,7 @@ import { MonedaPipe } from '../../utilidades/formato';
                   <td>
                     <label class="interruptor">
                       <input type="checkbox" [checked]="p.isActive" [disabled]="cambiando() === p.id"
-                             (click)="$event.preventDefault(); alternar(p)" [attr.aria-label]="(p.isActive ? 'Ocultar ' : 'Mostrar ') + p.name + ' en la app'" />
+                             (click)="$event.preventDefault(); alternar(p)" [attr.aria-label]="(p.isActive ? 'Desactivar ' : 'Activar ') + p.name" />
                       <span></span>
                     </label>
                   </td>

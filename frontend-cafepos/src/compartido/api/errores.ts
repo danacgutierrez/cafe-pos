@@ -53,7 +53,7 @@ export function traducirMensaje(mensaje: string): string {
 
 // Mensajes para conflictos de negocio (HTTP 409).
 const CONFLICTOS: Record<string, string> = {
-  InsufficientStockError: 'No hay suficientes ingredientes para preparar tu pedido. Reduce la cantidad o modifica tu selección.',
+  InsufficientStockError: 'Tu pedido no se pudo realizar porque no hay suficientes insumos para prepararlo. Modifica tu selección o inténtalo más tarde.',
   InactiveProductError: 'Un producto de tu carrito ya no está disponible. Actualiza tu selección.',
   NonExistentProductError: 'Un producto ya no existe en el catálogo. Actualiza tu carrito.',
   DisabledOptionError: 'Una opción seleccionada ya no está disponible. Elige otra opción.',
@@ -85,6 +85,12 @@ function mensajeDeConflicto(e: unknown): string {
   }
 
   const mensaje = mensajesDelServicio(e).join(' ');
+
+  // Nest devuelve ConflictException como "Conflict", no como error de dominio.
+  // Reconocer también la respuesta del control transaccional de inventario.
+  if (/\bRN-27\b|no alcanza .+ en esta sucursal para confirmar la orden/i.test(mensaje)) {
+    return CONFLICTOS.InsufficientStockError;
+  }
 
   if (/correo.*registrado/i.test(mensaje)) {
     return 'Este correo ya está registrado.';

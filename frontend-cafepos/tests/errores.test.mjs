@@ -20,7 +20,23 @@ test('409: inventario insuficiente', () => {
     "No hay existencia suficiente de 'Leche' (RN-27).");
 
   assert.match(mensajeDeError(e, 'Error'),
-    /No hay suficientes ingredientes/);
+    /Tu pedido no se pudo realizar porque no hay suficientes insumos/);
+});
+
+test('409: falta de insumos al confirmar el pago muestra un aviso claro al cliente', () => {
+  const e = errorApi(409, 'Conflict',
+    'No alcanza Matcha en esta sucursal para confirmar la orden (RN-27).', '/payments');
+
+  assert.equal(mensajeDeError(e, 'No se pudo completar el pedido.'),
+    'Tu pedido no se pudo realizar porque no hay suficientes insumos para prepararlo. Modifica tu selección o inténtalo más tarde.');
+  assert.doesNotMatch(mensajeDeError(e, 'Error'), /RN-27|conflicto/i);
+});
+
+test('409: reconoce falta de insumos sin código de regla y mensajes en arreglo', () => {
+  const e = errorApi(409, 'Conflict',
+    ['No alcanza Leche en esta sucursal para confirmar la orden.']);
+
+  assert.match(mensajeDeError(e, 'Error'), /Tu pedido no se pudo realizar/);
 });
 
 test('409: producto inactivo', () => {

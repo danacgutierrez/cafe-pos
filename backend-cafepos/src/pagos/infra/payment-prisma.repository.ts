@@ -3,6 +3,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { DatosPago, Payment, PaymentMethod, PaymentStatus, ResumenPago } from '../dominio/entidades';
 import { OrderNotFoundError } from '../dominio/errores';
 import { PedidoParaPago, PaymentRepository } from '../dominio/payment.repository';
+import { confirmarInventario } from '../../ordenes/infra/order-inventory';
 
 @Injectable()
 export class PrismaPaymentRepository implements PaymentRepository {
@@ -16,7 +17,12 @@ export class PrismaPaymentRepository implements PaymentRepository {
     }
 
     async create(datos: DatosPago): Promise<Payment> {
-        const fila = await this.prisma.payment.create({ data: datos });
+        const fila = await this.prisma.$transaction(async (tx) => {
+            if (datos.status === PaymentStatus.APPROVED) {
+                await confirmarInventario(tx, datos.idOrder);
+            }
+            return tx.payment.create({ data: datos });
+        }, { isolationLevel: 'ReadCommitted' });
         return this.aPago(fila);
     }
 
@@ -46,7 +52,13 @@ export class PrismaPaymentRepository implements PaymentRepository {
     }
 
     async updateStatus(id: number, status: PaymentStatus): Promise<Payment> {
-        const fila = await this.prisma.payment.update({ where: { id }, data: { status } });
+        const fila = await this.prisma.$transaction(async (tx) => {
+            const pago = await tx.payment.findUniqueOrThrow({ where: { id } });
+            if (status === PaymentStatus.APPROVED) {
+                await confirmarInventario(tx, pago.idOrder);
+            }
+            return tx.payment.update({ where: { id }, data: { status } });
+        }, { isolationLevel: 'ReadCommitted' });
         return this.aPago(fila);
     }
 

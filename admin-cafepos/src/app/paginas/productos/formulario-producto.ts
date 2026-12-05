@@ -150,7 +150,7 @@ type Linea = FormGroup<{
             <span class="interruptor"><input type="checkbox" formControlName="allowsMilk" /><span></span></span>
           </label>
           <label class="dato" style="align-items:center;color:var(--tinta);font-weight:700">
-            <span>Visible en la app</span>
+            <span>{{ f.isActive.value ? 'Desactivar' : 'Activar' }}</span>
             <span class="interruptor"><input type="checkbox" formControlName="isActive" /><span></span></span>
           </label>
           @if (f.isActive.value && !lineas.length) {

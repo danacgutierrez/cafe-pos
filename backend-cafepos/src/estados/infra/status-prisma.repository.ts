@@ -5,6 +5,9 @@ import { Beverage } from '../../menu/dominio/entidades';
 import { OrderStatus } from '../../ordenes/dominio/entidades';
 import { PedidoParaEstado } from '../dominio/entidades';
 import { StatusRepository } from '../dominio/status.repository';
+import { confirmarInventario } from '../../ordenes/infra/order-inventory';
+import { ConflictException } from '@nestjs/common';
+import { TRANSICIONES } from '../dominio/entidades';
 
 @Injectable()
 export class PrismaStatusRepository implements StatusRepository {
@@ -61,11 +64,17 @@ export class PrismaStatusRepository implements StatusRepository {
   }
 
   async updateStatus(id: number, status: OrderStatus): Promise<PedidoParaEstado> {
-    const pedido = await this.prisma.order.update({
+    const pedido = await this.prisma.$transaction(async (tx) => {
+      const vigente = await confirmarInventario(tx, id);
+      if (!(TRANSICIONES[vigente.status as OrderStatus] ?? []).includes(status)) {
+        throw new ConflictException('La orden cambió de estado; actualiza e intenta nuevamente.');
+      }
+      return tx.order.update({
       where: { id },
       data: { status },
       include: { orderDetails: true },
-    });
+      });
+    }, { isolationLevel: 'ReadCommitted' });
 
     return {
       id: pedido.id,

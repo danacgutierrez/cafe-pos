@@ -90,7 +90,7 @@ const TERMINADAS: OrderStatus[] = ['COMPLETED', 'REJECTED', 'CANCELLED'];
       @if (resumen.datos(); as r) {
         <section class="contadores">
           <div class="contador contador--chico" style="cursor:default"><span class="contador__titulo">Ventas del día</span><span class="contador__numero num">{{ r.sales | moneda }}</span></div>
-          <div class="contador contador--verde contador--chico" style="cursor:default"><span class="contador__titulo">Órdenes</span><span class="contador__numero num">{{ r.orders }}</span></div>
+          <div class="contador contador--verde contador--chico" style="cursor:default"><span class="contador__titulo">Entregadas</span><span class="contador__numero num">{{ r.orders }}</span></div>
           <div class="contador contador--azul contador--chico" style="cursor:default"><span class="contador__titulo">Ticket promedio</span><span class="contador__numero num">{{ r.averageTicket | moneda }}</span></div>
           <div class="contador contador--coral contador--chico" style="cursor:default"><span class="contador__titulo">Rechazadas</span><span class="contador__numero num">{{ r.rejectedOrders }}</span></div>
         </section>

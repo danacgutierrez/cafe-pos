@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { confirmarInventario, devolverInventario } from './order-inventory';
 import { PrismaService } from '../../prisma/prisma.service';
 import { OrderRepository } from '../dominio/order.repository';
 import { Order, LoyaltyProgram, OrderStatus, TransactionType } from '../dominio/entidades';
@@ -146,7 +147,13 @@ export class PrismaOrderRepository implements OrderRepository {
 
   async cancel(id: number): Promise<Order | null> {
     try {
-      const orderBd = await this.prisma.order.update({
+      const orderBd = await this.prisma.$transaction(async (tx) => {
+        const vigente = await tx.order.update({ where: { id }, data: { id: { increment: 0 } } });
+        if (vigente.status !== OrderStatus.PENDING) {
+          throw new ConflictException('Solo se puede cancelar una orden recibida.');
+        }
+        await devolverInventario(tx, id);
+        return tx.order.update({
         where: { id },
         data: {
           status: OrderStatus.CANCELLED,
@@ -155,11 +162,12 @@ export class PrismaOrderRepository implements OrderRepository {
           orderDetails: true,
           loyaltyTransactions: true,
         },
-      });
+        });
+      }, { isolationLevel: 'ReadCommitted' });
 
       return orderBd as unknown as Order;
     } catch (error) {
-      return null;
+      throw error;
     }
   }
 
@@ -172,6 +180,10 @@ export class PrismaOrderRepository implements OrderRepository {
   ): Promise<Order> {
 
     const orderBd = await this.prisma.$transaction(async (tx) => {
+      const vigente = await confirmarInventario(tx, idOrder);
+      if (vigente.status !== OrderStatus.READY) {
+        throw new ConflictException('Solo se puede entregar una orden lista.');
+      }
       // Cambiar estado de la orden
       const updatedOrder = await tx.order.update({
         where: { id: idOrder },
@@ -211,20 +223,26 @@ export class PrismaOrderRepository implements OrderRepository {
       });
 
       return updatedOrder;
-    });
+    }, { isolationLevel: 'ReadCommitted' });
 
     return orderBd as unknown as Order;
   }
 
   async completeOrder(id: number): Promise<Order> {
-    const orderBd = await this.prisma.order.update({
+    const orderBd = await this.prisma.$transaction(async (tx) => {
+      const vigente = await confirmarInventario(tx, id);
+      if (vigente.status !== OrderStatus.READY) {
+        throw new ConflictException('Solo se puede entregar una orden lista.');
+      }
+      return tx.order.update({
       where: { id },
       data: { status: 'COMPLETED' },
       include: { 
         orderDetails: true,
         loyaltyTransactions: true 
       }
-    });
+      });
+    }, { isolationLevel: 'ReadCommitted' });
 
     return orderBd as unknown as Order;
   }

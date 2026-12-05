@@ -94,9 +94,13 @@ function crearPrisma() {
             count: jest.fn().mockResolvedValue(0),
             findMany: jest.fn().mockResolvedValue([]),
             findUnique: jest.fn(),
-            update: jest.fn(),
+            update: jest.fn().mockResolvedValue(pedido()),
         },
         menuOption: { findMany: jest.fn().mockResolvedValue([]) },
+        inventoryMovement: {
+            findFirst: jest.fn().mockResolvedValue({ id: 1 }),
+            findMany: jest.fn().mockResolvedValue([]),
+        },
         payment: {
             findFirst: jest.fn().mockResolvedValue(null),
             aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }),
@@ -241,6 +245,29 @@ describe('OrderPanelService · A5 detalle', () => {
 /* ---------- cambio de estado ---------- */
 
 describe('OrderPanelService · A5 cambio de estado', () => {
+    it('no acepta una orden sin insumos ni registra avance o auditoría (RN-27)', async () => {
+        const { service, prisma, auditoria } = crearServicio();
+        prisma.order.findUnique.mockResolvedValue(pedido());
+        prisma.inventoryMovement.findFirst.mockResolvedValue(null);
+        prisma.recipeItem = { findMany: jest.fn().mockResolvedValue([
+            {
+                idIngredient: 1, idSize: null, baseQuantity: 8,
+                ingredient: { name: 'Matcha', unit: 'g', isActive: true },
+            },
+        ]) };
+        prisma.ingredientStock = { updateMany: jest.fn().mockResolvedValue({ count: 0 }) };
+
+        await expect(
+            service.changeStatus(1, { status: 'IN_PROGRESS' } as any, staff()),
+        ).rejects.toThrow('No alcanza Matcha');
+
+        expect(prisma.order.update).not.toHaveBeenCalledWith({
+            where: { id: 1 }, data: { status: 'IN_PROGRESS' },
+        });
+        expect(prisma.orderStatusHistory.create).not.toHaveBeenCalled();
+        expect(auditoria.registrarPorUsuario).not.toHaveBeenCalled();
+    });
+
     it('rechaza una transición no permitida (RN-12)', async () => {
         const { service, prisma } = crearServicio();
         prisma.order.findUnique.mockResolvedValue(pedido({ status: 'PENDING' }));
@@ -255,7 +282,9 @@ describe('OrderPanelService · A5 cambio de estado', () => {
         prisma.order.findUnique
             .mockResolvedValueOnce(pedido({ status: 'PENDING' }))
             .mockResolvedValueOnce(pedido({ status: 'IN_PROGRESS' }));
-        prisma.order.update.mockResolvedValue(pedido({ status: 'IN_PROGRESS' }));
+        prisma.order.update
+            .mockResolvedValueOnce(pedido({ status: 'PENDING' }))
+            .mockResolvedValue(pedido({ status: 'IN_PROGRESS' }));
 
         const detalle = await service.changeStatus(1, { status: 'IN_PROGRESS' } as any, staff());
 
@@ -354,7 +383,7 @@ describe('OrderPanelService · A5 rechazo', () => {
         prisma.order.findUnique
             .mockResolvedValueOnce(pedido({ status: 'PENDING' }))
             .mockResolvedValueOnce(final);
-        prisma.order.update.mockResolvedValue(final);
+        prisma.order.update.mockResolvedValueOnce(pedido()).mockResolvedValue(final);
 
         const detalle = await service.reject(
             1,

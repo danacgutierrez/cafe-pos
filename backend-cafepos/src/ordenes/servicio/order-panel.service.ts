@@ -37,6 +37,7 @@ import {
 import { PaymentNotApprovedError } from '../../estados/dominio/errores';
 import { TRANSICIONES } from '../../estados/dominio/entidades';
 import { esClienteMostrador } from '../dominio/mostrador';
+import { confirmarInventario, devolverInventario } from '../infra/order-inventory';
 
 // Mismo texto que VentaCajaService.MOTIVO_MONEDERO (no se importa para no
 // crear una dependencia circular entre los dos servicios).
@@ -159,10 +160,16 @@ export class OrderPanelService {
             ? await this.orders.complete(id)
             : dto.status === 'CANCELLED'
                 ? await this.orders.cancel(id)
-                : await this.prisma.order.update({
+                : await this.prisma.$transaction(async (tx) => {
+                    const vigente = await confirmarInventario(tx, id, usuario.correo);
+                    if (vigente.status !== actual) {
+                        throw new ConflictException('La orden cambió de estado; actualiza e intenta nuevamente.');
+                    }
+                    return tx.order.update({
                       where: { id },
                       data: { status: dto.status },
-                  });
+                    });
+                  }, { isolationLevel: 'ReadCommitted' });
 
         if (!detalle) {
             throw new NotFoundException('Orden no encontrada.');
@@ -198,6 +205,13 @@ export class OrderPanelService {
         const by = usuario.correo;
 
         await this.prisma.$transaction(async (tx) => {
+            const vigente = await tx.order.update({
+                where: { id }, data: { id: { increment: 0 } },
+            });
+            if (vigente.status !== 'PENDING') {
+                throw new ConflictException('Solo se puede rechazar una orden recibida.');
+            }
+            await devolverInventario(tx, id);
             await tx.order.update({
                 where: { id },
                 data: {
@@ -250,7 +264,7 @@ export class OrderPanelService {
                     },
                 });
             }
-        });
+        }, { isolationLevel: 'ReadCommitted' });
 
         await this.auditoria.registrarPorUsuario(
             usuario,
