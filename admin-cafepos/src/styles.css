@@ -239,7 +239,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .fila-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 @media (max-width: 700px) { .fila-campos { grid-template-columns: 1fr; } }
 
-.interruptor { position: relative; width: 52px; height: 30px; flex: 0 0 auto; cursor: pointer; }
+.interruptor { display: inline-block; vertical-align: middle; position: relative; width: 52px; height: 30px; flex: 0 0 auto; cursor: pointer; }
 .interruptor input { position: absolute; inset: 0; opacity: 0; margin: 0; min-height: 0; cursor: pointer; }
 .interruptor span { position: absolute; inset: 0; border-radius: 99px; background: #c9cedb; transition: background 0.15s; pointer-events: none; }
 .interruptor span::after { content: ''; position: absolute; top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 99px; background: var(--blanco); transition: transform 0.15s; }
