@@ -104,10 +104,13 @@ describe('Administrador HU 1–8 · MySQL real', () => {
         await db.$transaction(async tx => {
           const locations = [location, otherLocation].filter(Boolean);
           const ingredients = { name: { startsWith: prefix } };
-          const orders = { idLocation: { in: locations } };
-          await tx.payment.deleteMany({ where: { order: orders } });
+           const orders = { OR: [{ idLocation: { in: locations } }, { idClient: clientId }] };
+           await tx.loyaltyTransaction.deleteMany({ where: { idClient: clientId } });
+           await tx.payment.deleteMany({ where: { order: orders } });
           await tx.order.deleteMany({ where: orders });
-          await tx.auditLog.deleteMany({ where: { idLocation: { in: locations } } });
+           await tx.auditLog.deleteMany({ where: { OR: [
+             { idLocation: { in: locations } }, { userName: prefix },
+           ] } });
           if (typeId) {
             await tx.recipeItem.deleteMany({ where: { recipe: { beverage: { idDrinkType: typeId } } } });
             await tx.recipe.deleteMany({ where: { beverage: { idDrinkType: typeId } } });
@@ -235,7 +238,64 @@ describe('Administrador HU 1–8 · MySQL real', () => {
     expect(list.body.data).toMatchObject({ total: 1, items: [expect.objectContaining({ id: o.id })] });
   });
 
-  it('HU6: historial conserva entradas/salidas incluso de insumos inactivos', async () => {
+   it('Portal → dashboard → entrega: persiste cada estado y el cliente ve COMPLETED', async () => {
+     const i = await ingredient();
+     const p = await product(i.id);
+     const created = await api().post('/orders').auth(clientToken, { type: 'bearer' }).send({
+       idClient: clientId, deliveryMode: 'PICKUP', fulfillmentType: 'IMMEDIATE',
+       details: [{ idBeverage: p.id, quantity: 1 }], notes: prefix,
+     }).expect(201);
+     const id = created.body.data.id;
+     // El portal actual no envía sucursal: MySQL asigna la sucursal 1.
+     const persisted = await db.order.findUniqueOrThrow({ where: { id } });
+     expect(persisted).toMatchObject({ status: 'PENDING', idLocation: 1 });
+     const summary = async () => (await api().get('/dashboard/summary').set(auth())
+       .query({ idLocation: persisted.idLocation }).expect(200)).body.data;
+     expect((await summary()).attention).toContainEqual(expect.objectContaining({
+       idOrder: id, action: 'CHARGE',
+     }));
+     await api().post('/payments').auth(clientToken, { type: 'bearer' }).send({
+       idOrder: id, method: 'CASH',
+     }).expect(201);
+     expect((await summary()).attention).toContainEqual(expect.objectContaining({
+       idOrder: id, action: 'ACCEPT',
+     }));
+     const otherBranch = await api().get('/dashboard/summary').set(auth())
+       .query({ idLocation: location }).expect(200);
+     expect(otherBranch.body.data.attention).not.toContainEqual(expect.objectContaining({ idOrder: id }));
+     for (const status of ['IN_PROGRESS', 'READY']) {
+       await api().patch(`/orders/${id}/status`).set(auth()).send({ status }).expect(200);
+       expect(await db.order.findUnique({ where: { id } })).toMatchObject({ status });
+     }
+     await api().post(`/orders/${id}/arrived`).auth(clientToken, { type: 'bearer' }).expect(200);
+     expect((await summary()).attention).toContainEqual(expect.objectContaining({
+       idOrder: id, action: 'DELIVER',
+     }));
+     const before = (await summary()).counts.completedToday;
+     await api().patch(`/orders/${id}/status`).set(auth()).send({ status: 'COMPLETED' }).expect(200);
+     expect(await db.order.findUnique({ where: { id } })).toMatchObject({ status: 'COMPLETED' });
+     const tracking = await api().get(`/orders/${id}/status`).auth(clientToken, { type: 'bearer' }).expect(200);
+     expect(tracking.body.data.status).toBe('COMPLETED');
+     expect((await summary()).counts.completedToday).toBe(before + 1);
+     expect((await summary()).attention).not.toContainEqual(expect.objectContaining({ idOrder: id }));
+     const history = await db.orderStatusHistory.findMany({ where: { idOrder: id }, orderBy: { id: 'asc' } });
+     expect(history.map(h => h.status)).toEqual(['IN_PROGRESS', 'READY', 'COMPLETED']);
+     // Reintentar la entrega no debe duplicar historial ni puntos.
+     const points = await db.loyaltyTransaction.count({ where: { idOrder: id } });
+     await api().patch(`/orders/${id}/status`).set(auth()).send({ status: 'COMPLETED' }).expect(200);
+     expect(await db.loyaltyTransaction.count({ where: { idOrder: id } })).toBe(points);
+     expect(await db.orderStatusHistory.count({ where: { idOrder: id } })).toBe(history.length);
+   });
+
+   it('Entrega sin pago: responde 409 y conserva READY en MySQL', async () => {
+     const o = await order('READY');
+     await api().patch(`/orders/${o.id}/status`).set(auth())
+       .send({ status: 'COMPLETED' }).expect(409);
+     expect(await db.order.findUnique({ where: { id: o.id } })).toMatchObject({ status: 'READY' });
+     expect(await db.orderStatusHistory.count({ where: { idOrder: o.id, status: 'COMPLETED' } })).toBe(0);
+   });
+
+   it('HU6: historial conserva entradas/salidas incluso de insumos inactivos', async () => {
     const i = await ingredient();
     expect((await adjustment(i.id, 'IN', 8)).status).toBe(201);
     expect((await adjustment(i.id, 'OUT', 2, 'WASTE')).status).toBe(201);

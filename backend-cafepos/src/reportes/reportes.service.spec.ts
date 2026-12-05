@@ -52,6 +52,55 @@ describe('HU A7 · reportes de órdenes', () => {
         expect(r.rejectionsByReason).toEqual([{ reason: 'NO_STOCK', label: 'Sin insumos', count: 1 }]);
     });
 
+    it.each(['CANCELLED', 'REJECTED'])('excluye del contador Órdenes una orden %s aunque esté totalmente pagada', async status => {
+        repo.ordenes.mockResolvedValue([orden(), orden({ status })]);
+        const r = await service.ventas(filtros, usuario);
+        expect(r.orders).toBe(1);
+        expect(r.sales).toBe(100);
+        expect(r.byDay[1].orders).toBe(1);
+    });
+
+    it.each(['READY', 'COMPLETED'])('incluye una orden pagada %s que no esté cancelada ni rechazada', async status => {
+        repo.ordenes.mockResolvedValue([orden({ status })]);
+        const r = await service.ventas(filtros, usuario);
+        expect(r.orders).toBe(1);
+        expect(r.byDay[1].orders).toBe(1);
+    });
+
+    it('el 17 de noviembre cuenta solo una entregada si las otras cuatro están canceladas o rechazadas', async () => {
+        const createdAt = new Date('2026-11-17T18:00:00Z');
+        repo.ordenes.mockResolvedValue([
+            orden({ createdAt }),
+            orden({ createdAt, status: 'CANCELLED' }),
+            orden({ createdAt, status: 'CANCELLED' }),
+            orden({ createdAt, status: 'REJECTED' }),
+            orden({ createdAt, status: 'REJECTED' }),
+        ]);
+        const r = await service.ventas({ from: '2026-11-17', to: '2026-11-17' }, usuario);
+        expect(r.orders).toBe(1);
+        expect(r.byDay).toEqual([{ date: '2026-11-17', total: 100, orders: 1 }]);
+    });
+
+    it.each(['PENDING', 'IN_PROGRESS'])('excluye del contador una orden %s aunque esté pagada, sin cambiar los importes', async status => {
+        repo.ordenes.mockResolvedValue([orden({ status })]);
+        const r = await service.ventas(filtros, usuario);
+        expect(r.orders).toBe(0);
+        expect(r.byDay[1].orders).toBe(0);
+        expect(r.sales).toBe(100);
+        expect(r.averageTicket).toBe(100);
+    });
+
+    it('de cinco pagadas cuenta solo la entregada y la lista, no las pendientes ni en preparación', async () => {
+        repo.ordenes.mockResolvedValue(
+            ['COMPLETED', 'PENDING', 'IN_PROGRESS', 'IN_PROGRESS', 'READY'].map(status => orden({ status })),
+        );
+        const r = await service.ventas(filtros, usuario);
+        expect(r.orders).toBe(2);
+        expect(r.byDay[1].orders).toBe(2);
+        expect(r.sales).toBe(500);
+        expect(r.averageTicket).toBe(100);
+    });
+
     it('cuenta la orden una sola vez, acepta pagos parciales sumados y limita sobrepagos', async () => {
         repo.ordenes.mockResolvedValue([orden({ payments: [
             { method: 'CASH', amount: 30, status: 'APPROVED' },

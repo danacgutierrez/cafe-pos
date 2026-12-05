@@ -26,6 +26,7 @@ export class ReportesService {
         const todas = await this.repo.ordenes(idLocation, new Date(anterior), new Date(hasta + DIA));
         const actuales = todas.filter(o => o.createdAt.getTime() >= desde);
         const vendidas = actuales.filter(o => this.esVenta(o));
+        const contarOrden = (o: OrdenParaReporte) => !['PENDING', 'IN_PROGRESS'].includes(o.status);
         const previas = todas.filter(o => o.createdAt.getTime() < desde && this.esVenta(o));
         const suma = (ordenes: OrdenParaReporte[]) => ordenes.reduce((t, o) => t + centavos(o.total), 0);
         const total = suma(vendidas);
@@ -36,7 +37,7 @@ export class ReportesService {
         for (const orden of vendidas) {
             const dia = porDia.get(fechaDelNegocio(orden.createdAt))!;
             dia.total += centavos(orden.total);
-            dia.orders++;
+            if (contarOrden(orden)) dia.orders++;
             for (const linea of orden.orderDetails) {
                 if (linea.idBeverage === null || !linea.beverage) continue;
                 const producto = productos.get(linea.idBeverage) ?? { idBeverage: linea.idBeverage, name: linea.beverage.name, units: 0 };
@@ -55,7 +56,7 @@ export class ReportesService {
         const rechazadas = actuales.filter(o => o.status === 'REJECTED');
         return {
             from: dias[0], to: dias[dias.length - 1], idLocation,
-            sales: total / 100, orders: vendidas.length,
+            sales: total / 100, orders: vendidas.filter(contarOrden).length,
             averageTicket: vendidas.length ? redondear(total / 100 / vendidas.length) : 0,
             rejectedOrders: rechazadas.length,
             salesChangePct: previo ? redondear((total - previo) / previo * 100) : null,
