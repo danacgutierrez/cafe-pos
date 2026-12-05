@@ -17,53 +17,24 @@ Todas las respuestas llegan dentro del sobre `{ data, meta }` (lo quita `api.ts`
 salvo las exportaciones CSV. Los errores tienen la forma de siempre:
 `{ statusCode, error, message, path, timestamp }`.
 
-## Cómo trabajar en paralelo
+## Cómo levantarlo
 
-**Front:** en `backend-cafepos/.env` pon `PANEL_STUBS=true`, arranca el backend
-(`npm run start:dev`) y el panel (`admin-cafepos`, `npm start`, Angular, puerto 5174). Las rutas de abajo responden con datos de ejemplo en memoria
-(se reinician al reiniciar el servidor). Entra con las cuentas del seed:
+Todo el contrato ya es **real**: no hay stubs ni bandera `PANEL_STUBS`.
+Aplica las migraciones (`npx prisma migrate deploy`), arranca el backend
+(`npm run start:dev`) y el panel (`admin-cafepos`, Angular: `npm start`, puerto
+5174). Entra con las cuentas del seed:
 
-| Cuenta | Contraseña | Rol | Sucursal en los stubs |
+| Cuenta | Contraseña | Rol | Sucursal |
 | --- | --- | --- | --- |
 | `admin@itson.mx` | `cafeteria2026` | admin | Sucursal Centro (1) |
 | `barista@itson.mx` | `cafeteria2026` | staff | Sucursal Centro (1) |
 
-Las órdenes de ejemplo son la #1043 a la #1053 (9 en la sucursal 1, 2 en la
-sucursal 2). Productos, insumos y personal también son de ejemplo.
-
-**Back:** trabaja con `PANEL_STUBS=false` (o sin la variable). Con la bandera
-apagada no se registra ningún stub y la API se comporta igual que antes. Para
-hacer real un endpoint:
-
-1. Implementa la ruta en su módulo real (`ordenes`, `inventario`, etc.) con la
-   misma ruta, el mismo cuerpo (puedes mover el DTO de `panel/contrato`) y la
-   misma forma de respuesta de `respuestas.ts`.
-2. Borra el método del stub (o el controlador si ya no le quedan métodos) y
-   quítalo de la lista en `src/panel/panel-stubs.module.ts`.
-3. Marca la fila como **Real** en la tabla de este documento.
-
-Cuando no quede ningún stub, borra `src/panel/stubs`, `panel-stubs.module.ts`, las
-dos líneas de `app.module.ts` y la variable `PANEL_STUBS`. `panel/contrato` puede
-quedarse o repartirse en los módulos reales.
-
-### Por qué hay stubs "antes" y "después"
-
-Nest registra las rutas en el orden de los imports de `AppModule` y Express usa la
-primera que coincide. Los stubs que **sobrescriben** una ruta existente (porque su
-respuesta cambia en el contrato) van en `PanelStubsAntesModule`, el primer import.
-Los stubs de rutas **nuevas** van en `PanelStubsDespuesModule`, el último, para no
-tapar rutas reales como `GET /orders/mine` con `GET /orders/:id`.
-
-Dos sobrescrituras no rompen la app del cliente aunque la bandera esté prendida:
-
-- `GET /menu` **sin** `idLocation` responde el menú real de la base (incluye lo que
-  se crea en Productos); **con** `idLocation` responde el menú de ejemplo que usa la
-  venta en caja mientras sea stub.
-- `POST /payments` sobre un pedido que no es de ejemplo pasa al servicio real.
+Para cambiar una ruta: misma ruta, mismo cuerpo y la forma de respuesta de
+`respuestas.ts` (y su copia en el panel).
 
 ## Endpoints
 
-Estado: **Stub** (responde datos de ejemplo), **Real** (ya está en el backend).
+Estado: **Real** en todas las rutas (MySQL).
 Roles: S = staff, A = admin, C = client. Al staff siempre se le fija su sucursal; el
 admin puede mandar `idLocation` para ver otra (si no, usa la suya).
 
@@ -71,11 +42,23 @@ admin puede mandar `idLocation` para ver otra (si no, usa la suya).
 
 | Método y ruta | Roles | Entrada | Respuesta | Estado |
 | --- | --- | --- | --- | --- |
-| `GET /auth/yo` | todos | — | `SesionPanel` | Stub (sobrescribe) |
-| `POST /auth/password/forgot` | público | `{ correo }` | `Mensaje` (202) | Stub |
-| `POST /auth/password/reset` | público | `{ token, password }` | `Mensaje` | Stub |
-| `PATCH /auth/password` | S, A | `{ passwordActual, passwordNueva }` | `Mensaje` | Stub |
-| `GET /locations` | S, A | — | `Location[]` | Stub |
+| `GET /auth/yo` | todos | — | `SesionPanel` | Real |
+| `POST /auth/password/forgot` | público | `{ correo }` | `Mensaje` (202) | Real |
+| `POST /auth/password/reset` | público | `{ token, password }` | `Mensaje` | Real |
+| `PATCH /auth/password` | S, A | `{ passwordActual, passwordNueva }` | `Mensaje` | Real |
+| `GET /locations` | S, A | — | `Location[]` | Real |
+
+- `GET /auth/yo` (todos los roles): el contenido del JWT más `nombre`, `idLocation`,
+  `location` y `mustChangePassword`, leídos de la base. Para el portal del cliente
+  es compatible: solo agrega campos.
+- `PATCH /auth/password`: contraseña actual incorrecta o igual a la nueva: **400**
+  (no 401, para no cerrar la sesión). Apaga `mustChangePassword`.
+- `POST /auth/password/forgot` responde igual exista o no el correo. Guarda el
+  hash de un token de un solo uso (tabla `password_reset_tokens`, vence en 1 h).
+  **No hay servicio de correo:** el enlace se escribe en la consola del backend
+  (`PANEL_URL` cambia la URL base, por omisión `http://localhost:5174`).
+- `POST /auth/password/reset`: token inválido, usado o vencido: **400**. Cierra
+  las sesiones abiertas (`tokenVersion`).
 
 `POST /auth/login` no cambia de forma. En el backend real debe rechazar cuentas
 desactivadas y guardar `lastLoginAt`; el front lee nombre y sucursal de `GET /auth/yo`.
@@ -86,14 +69,14 @@ Si `mustChangePassword` es `true`, el front manda a cambiar la contraseña.
 | Método y ruta | Roles | Entrada | Respuesta | Estado |
 | --- | --- | --- | --- | --- |
 | `GET /dashboard/summary` | S, A | `?idLocation` | `DashboardSummary` | Real |
-| `GET /notifications` | S, A | `?idLocation` | `PanelNotification[]` | Stub |
-| `PATCH /notifications/:id/read` | S, A | — | `Mensaje` | Stub |
+| `GET /notifications` | S, A | `?idLocation` | `PanelNotification[]` | Real |
+| `PATCH /notifications/:id/read` | S, A | — | `Mensaje` | Real |
 
 `attention[].action` dice qué botón mostrar: `DELIVER` (Entregar), `CHARGE`
 (Cobrar → `POST /payments`), `ACCEPT` (Aceptar → `PATCH /orders/:id/status`).
 Sugerencia: consultar notificaciones y dashboard cada 15 a 30 segundos.
 
-El tablero consulta MySQL, incluso con los stubs habilitados. Cuenta órdenes
+El tablero consulta MySQL. Cuenta órdenes
 activas, entregas del día de Sonora, alertas de insumos activos y pendientes de
 atención. `salesToday` es `null` para staff (RN-47); solo administradores reciben
 ventas, ticket promedio y número de ventas, con las reglas de `/reports/sales`.
@@ -122,12 +105,12 @@ ventas, ticket promedio y número de ventas, con las reglas de `/reports/sales`.
 
 | Método y ruta | Roles | Entrada | Respuesta | Estado |
 | --- | --- | --- | --- | --- |
-| `GET /menu?idLocation=1` | público | `?idLocation` | `MenuPanel` | Stub (sobrescribe, ver arriba) |
+| `GET /menu?idLocation=1` | público | `?idLocation` | `MenuPanel` | Real |
 | `POST /menu/quote` | público | igual que hoy | igual que hoy | Real |
-| `GET /clients/search` | S, A | `?q` (teléfono, correo, id o nombre) | `ClientSummary[]` | Stub |
-| `POST /orders/preview` | S, A | `{ items, idClient?, useWallet? }` | `SalePreview` (200) | Stub |
-| `POST /orders/in-store` | S, A | lo de preview + `{ paymentMethod, cashReceived?, notes? }` | `SaleCreated` (201) | Stub |
-| `POST /payments` | todos | `{ idOrder, method, providerPaymentId? }` | `PaymentResult` | Stub (sobrescribe, ver arriba) |
+| `GET /clients/search` | S, A | `?q` (teléfono, correo, id o nombre) | `ClientSummary[]` | Real |
+| `POST /orders/preview` | S, A | `{ items, idClient?, useWallet? }` | `SalePreview` (200) | Real |
+| `POST /orders/in-store` | S, A | lo de preview + `{ paymentMethod, cashReceived?, notes? }` | `SaleCreated` (201) | Real |
+| `POST /payments` | todos | `{ idOrder, method, providerPaymentId? }` | `PaymentResult` | Real |
 
 - `items[]`: `{ idBeverage, quantity (1–20), customization? }`;
   `customization` es el mismo objeto de la app del cliente
@@ -137,14 +120,25 @@ ventas, ticket promedio y número de ventas, con las reglas de `/reports/sales`.
   al registrar con referencia `DEMO-…` (decisión del equipo). Los estados
   "Procesando" y "Pago rechazado" del modal son solo del front.
 - Efectivo con `cashReceived` menor al total: **409**. `change` trae el cambio.
+- Todo en una transacción: orden `IN_STORE` en `IN_PROGRESS` con su historial,
+  pago `APPROVED`, movimiento `SALE` por insumo de la receta (la del tamaño elegido
+  o la base) y, si se usa, el monedero. Sin receta o sin existencia suficiente
+  en la sucursal: **409**.
+- Monedero = `clients.loyaltyBalance` (1 punto = $1, como lo muestra el panel).
+  Se descuenta con un movimiento `REDEEM` ligado a la orden. Sin programa de
+  lealtad activo no se aplica (llega un aviso en `warnings`).
+- Sin cliente vinculado, la orden se guarda con un cliente genérico (teléfono
+  `MOSTRADOR`); el panel lo muestra como "Sin cuenta" y no acumula puntos.
+- `GET /clients/search`: por id o teléfono exactos, o parte del nombre, teléfono
+  o correo. Máximo 10.
 
 ### Inventario
 
 | Método y ruta | Roles | Entrada | Respuesta | Estado |
 | --- | --- | --- | --- | --- |
-| `GET /inventory` | S, A | `?idLocation&state&q` | `InventoryItem[]` | Stub (sobrescribe) |
-| `GET /inventory/movements` | S, A | `?idIngredient&idLocation` | `InventoryMovement[]` | Stub (sobrescribe) |
-| `POST /inventory/adjustments` | S, A | `{ idIngredient, direction, quantity, reason, note?, idLocation? }` | `InventoryMovement` (201) | Stub (sobrescribe) |
+| `GET /inventory` | S, A | `?idLocation&state&q` | `InventoryItem[]` | Real |
+| `GET /inventory/movements` | S, A | `?idIngredient&idLocation` | `InventoryMovement[]` | Real |
+| `POST /inventory/adjustments` | S, A | `{ idIngredient, direction, quantity, reason, note?, idLocation? }` | `InventoryMovement` (201) | Real |
 
 - `direction`: `IN` o `OUT`. `quantity` positiva, en la unidad del insumo.
 - `reason`: `PURCHASE`, `RETURN`, `WASTE`, `COUNT_CORRECTION`, `OTHER`.
@@ -155,11 +149,11 @@ ventas, ticket promedio y número de ventas, con las reglas de `/reports/sales`.
 
 | Método y ruta | Roles | Entrada | Respuesta | Estado |
 | --- | --- | --- | --- | --- |
-| `GET /ingredients` | A | `?status=active\|inactive&q&idLocation` | `IngredientAdmin[]` | Stub |
-| `POST /ingredients` | A | `{ name, unit, minStock, idLocation? }` | `IngredientAdmin` (201) | Stub |
-| `PATCH /ingredients/:id` | A | `{ name?, unit?, minStock?, idLocation? }` | `IngredientAdmin` | Stub |
-| `GET /ingredients/:id/usage` | A | — | `IngredientUsage` | Stub |
-| `PATCH /ingredients/:id/active` | A | `{ isActive }` | `IngredientActiveResult` | Stub |
+| `GET /ingredients` | A | `?status=active\|inactive&q&idLocation` | `IngredientAdmin[]` | Real |
+| `POST /ingredients` | A | `{ name, unit, minStock, idLocation? }` | `IngredientAdmin` (201) | Real |
+| `PATCH /ingredients/:id` | A | `{ name?, unit?, minStock?, idLocation? }` | `IngredientAdmin` | Real |
+| `GET /ingredients/:id/usage` | A | — | `IngredientUsage` | Real |
+| `PATCH /ingredients/:id/active` | A | `{ isActive }` | `IngredientActiveResult` | Real |
 
 - `unit`: `g`, `kg`, `ml`, `L`, `pz`. Nombre repetido: **409**.
 - La existencia no se edita aquí; solo cambia con un ajuste. El mínimo es por sucursal.
@@ -167,7 +161,7 @@ ventas, ticket promedio y número de ventas, con las reglas de `/reports/sales`.
 
 ### Productos y recetas (admin) · REAL
 
-Funcionan contra la base con o sin `PANEL_STUBS`: lo que se crea o desactiva aquí
+Funcionan contra la base: lo que se crea o desactiva aquí
 se ve en el menú del portal del cliente. Requiere las migraciones
 `20261201100000_producto_descripcion_imagen` y
 `20261203130000_recetas_por_tamano_historial_auditoria`.
@@ -185,6 +179,8 @@ se ve en el menú del portal del cliente. Requiere las migraciones
 | `POST /uploads/images` | A | multipart, campo `imagen` (PNG/JPG/WEBP, ≤ 2 MB) | `{ url }` (201) | Real |
 
 - Las categorías de Figma (Matchas, Frappés, Tés, Postres) son los `drinkTypes`.
+- `POST /uploads/images` vive en `src/uploads` (el `.gitignore` ahora ignora solo
+  `/uploads/`, la carpeta de archivos, y no `src/uploads`).
 - La receta se guarda por bebida. Cada línea puede llevar `idSize` (id de una
   opción `SIZE`): las líneas sin `idSize` son la receta base y las que lo llevan
   aplican a ese tamaño. Si un tamaño no tiene líneas propias, se usa la receta
@@ -226,7 +222,7 @@ se ve en el menú del portal del cliente. Requiere las migraciones
 
 - `module`: `ORDERS`, `INVENTORY`, `CATALOG`, `STAFF`. Fechas `YYYY-MM-DD`.
 - Sin `from`/`to` los reportes usan los últimos 7 días. `from` > `to`: **400**.
-- Ventas reales con o sin `PANEL_STUBS`: órdenes cubiertas por pagos aprobados,
+- Ventas reales: órdenes cubiertas por pagos aprobados,
   excluyendo canceladas/rechazadas. Se usa `orders.total` congelado, nunca el precio
   actual del catálogo. Periodos por `createdAt`, fechas inclusivas de Sonora (UTC−07), máximo
   366 días. Los días sin ventas aparecen con ceros.
@@ -236,7 +232,7 @@ se ve en el menú del portal del cliente. Requiere las migraciones
 - CSV de ventas: BOM UTF-8, columnas `fecha,ventas,ordenes`, sin sobre JSON y con los
   mismos filtros y reglas del reporte. No modifica registros históricos.
 - Detalles y decisiones de cálculo: `backend-cafepos/REPORTES-ORDENES.md`.
-- Inventario real con o sin `PANEL_STUBS`: historial de movimientos por sucursal,
+- Inventario real: historial de movimientos por sucursal,
   fechas inclusivas de Sonora y máximo 366 días. Incluye insumos desactivados; no modifica
   ni elimina movimientos (RN-30, RN-50).
 - `consumption`: salidas `SALE` agrupadas por insumo. `waste`: salidas `WASTE` y
@@ -252,22 +248,26 @@ se ve en el menú del portal del cliente. Requiere las migraciones
   sus magnitudes positivas. Alertas, cobertura y sugerencias: `GET /inventory`.
 - Detalles y ejemplos: `backend-cafepos/REPORTES-INVENTARIO.md`.
 
-## Lo que el backend real tiene que agregar (y el stub solo simula)
+## Estado del backend
 
-Ya implementado en este avance:
+Implementado:
 
-- Tablas `order_status_history` y `audit_log`; campos de operación en `orders`
-  (`idLocation`, `origin`, `arrivedAt`, `createdBy`, `rejection*`) y `idSize` en
-  `recipe_items`.
-- Escritura de historial de estados y bitácora desde órdenes, inventario,
-  insumos y productos.
+- Tablas `order_status_history`, `audit_log`, `password_reset_tokens` y
+  `notification_reads`; campos de operación en `orders` (`idLocation`, `origin`,
+  `arrivedAt`, `createdBy`, `rejection*`) e `idSize` en `recipe_items`.
+- Historial de estados y bitácora desde órdenes, inventario, insumos y productos.
 - Órdenes reales (listado, detalle, cambio de estado, rechazo y llegada), recetas
-  por tamaño, imágenes en `uploads/` e historial (`GET /audit-log`).
-- Gestión real de personal (`/staff`), invalidación inmediata de tokens al desactivar staff y rechazo de cuentas desactivadas en `POST /auth/login`.
+  por tamaño, imágenes en `uploads/`, historial y reportes.
+- Personal real, invalidación de tokens al desactivar y login que rechaza cuentas
+  desactivadas.
+- Venta en caja real con descuento de inventario por receta y monedero.
+- Al rechazar una orden se revierten los puntos o el monedero usados (RN-42).
+- Las órdenes de la app guardan `origin` (`APP_DELIVERY` o `APP_PICKUP` según
+  `deliveryMode`) y `idLocation` (opcional en `POST /orders`; sin valor, la 1).
+- Sesión (`/auth/yo`), contraseñas, sucursales y notificaciones reales.
 
 Pendiente:
 
-- Descontar inventario por receta al vender en caja y al pasar pedidos de app a preparación.
-- Revertir puntos y monedero al rechazar.
-- Hacer reales las rutas de dashboard, notificaciones, sesión
-  y sucursales que siguen en stub.
+- Descontar inventario al pasar pedidos de la app a preparación.
+- Enviar por correo el enlace de recuperar acceso (hoy va a la consola).
+- `APP_CURBSIDE`: el portal del cliente todavía no tiene "recoger en auto".

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { OrderRepository } from '../dominio/order.repository';
 import { Order, LoyaltyProgram, OrderStatus, TransactionType } from '../dominio/entidades';
@@ -10,8 +10,15 @@ export class PrismaOrderRepository implements OrderRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async save(datos: any): Promise<Order> {
+    if (datos.idLocation !== undefined &&
+        !(await this.prisma.location.findUnique({ where: { id: datos.idLocation } }))) {
+      throw new NotFoundException('Sucursal no encontrada.');
+    }
+
     const orderBd = await this.prisma.order.create({
       data: {
+        ...(datos.idLocation !== undefined && { idLocation: datos.idLocation }),
+        ...(datos.origin !== undefined && { origin: datos.origin }),
         scheduleTime: datos.scheduleTime,
         notes: datos.notes ?? '',
         total: datos.total,

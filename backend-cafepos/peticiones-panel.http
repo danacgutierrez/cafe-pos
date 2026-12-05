@@ -1,5 +1,5 @@
 ### Peticiones del panel de staff y administración (REST Client de VSCode).
-### Con PANEL_STUBS=true en el .env responden los stubs; ver CONTRATO-PANEL.md.
+### Todas las rutas del panel son reales; ver CONTRATO-PANEL.md.
 
 @host = http://localhost:3000
 
@@ -370,7 +370,7 @@ Authorization: Bearer {{admin}}
 GET {{host}}/reports/export?type=sales
 Authorization: Bearer {{admin}}
 
-### HU A8: reporte real de inventario por sucursal (con o sin PANEL_STUBS)
+### HU A8: reporte real de inventario por sucursal 
 GET {{host}}/reports/inventory?from=2026-12-01&to=2026-12-03&idLocation=1
 Authorization: Bearer {{admin}}
 

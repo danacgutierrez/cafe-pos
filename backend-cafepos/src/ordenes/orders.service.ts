@@ -24,6 +24,7 @@ import {
     NonExistentProductError,
 } from './dominio/errores';
 import { CreateOrderDto } from './dto/create-order.dto';
+import { esClienteMostrador, origenDeApp } from './dominio/mostrador';
 import { ORDER_REPOSITORY } from './orders.tokens';
 
 @Injectable()
@@ -154,6 +155,10 @@ export class OrdersService {
             fulfillmentType: dto.fulfillmentType ?? FulfillmentType.IMMEDIATE,
             scheduleTime: dto.scheduleTime ? new Date(dto.scheduleTime) : new Date(),
             loyaltyTransactions: loyaltyTransactions,
+            // El panel filtra por sucursal y canal; sin esto todo caía en
+            // "App · Mostrador" de la sucursal 1.
+            idLocation: dto.idLocation ?? 1,
+            origin: origenDeApp(dto.deliveryMode),
         };
 
         if (dto.usePoints) {
@@ -218,7 +223,8 @@ export class OrdersService {
 
         // RN-36/RN-41: PER_ORDER otorga una cantidad fija; AMOUNT_SPENT
         // calcula sobre lo realmente pagado (el total ya viene descontado).
-        if (client && loyaltyProgramActive) {
+        // Las ventas en caja sin cliente usan un cliente genérico: no acumula.
+        if (client && loyaltyProgramActive && !esClienteMostrador(client)) {
             pointsToEarn = loyaltyProgramActive.earnMode === EarnMode.PER_ORDER
                 ? loyaltyProgramActive.earnValue
                 : order.total * loyaltyProgramActive.earnValue;

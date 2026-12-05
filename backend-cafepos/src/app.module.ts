@@ -18,13 +18,10 @@ import { AuditoriaModule } from './auditoria/auditoria.module';
 import { UploadsModule } from './uploads/uploads.module';
 import { ReportesModule } from './reportes/reportes.module';
 import { DashboardModule } from './dashboard/dashboard.module';
-import { PanelStubsAntesModule, PanelStubsDespuesModule } from './panel/panel-stubs.module';
+import { SesionPanelModule } from './sesion/sesion-panel.module';
 
 @Module({
   imports: [
-    // Stubs del panel (solo con PANEL_STUBS=true). Este va PRIMERO para
-    // sobrescribir rutas existentes; ver src/panel/panel-stubs.module.ts.
-    PanelStubsAntesModule.registrar(),
     AuthModule,
     OrdersModule,
     ProductsModule,
@@ -40,9 +37,9 @@ import { PanelStubsAntesModule, PanelStubsDespuesModule } from './panel/panel-st
     UploadsModule,
     ReportesModule,
     DashboardModule,
+    // Sesión del panel: /auth/yo, contraseñas, /locations y /notifications.
+    SesionPanelModule,
     PrismaModule,
-    // Rutas nuevas del panel (solo con PANEL_STUBS=true). Va AL FINAL.
-    PanelStubsDespuesModule.registrar(),
   ],
   controllers: [AppController],
   providers: [AppService],

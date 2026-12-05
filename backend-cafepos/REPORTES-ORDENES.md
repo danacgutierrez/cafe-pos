@@ -82,7 +82,7 @@ necesarios, sin datos personales de clientes ni referencias de pago.
 Ambos periodos se leen en una consulta para evitar consultas por día o producto.
 No se cambia la estructura del monolito existente ni se crean aplicaciones.
 
-Ventas y CSV de ventas siempre son reales, incluso con `PANEL_STUBS=true`.
+Ventas y CSV de ventas son reales (ya no hay stubs en el backend).
 La ruta de exportación compartida delega únicamente `type=inventory` al stub
 posterior cuando esa bandera está habilitada. Sin ella, exportar inventario
 devuelve **501** explicando que corresponde a la HU 8, no datos ficticios.

@@ -36,6 +36,11 @@ import {
 } from '../../panel/contrato/operacion.dto';
 import { PaymentNotApprovedError } from '../../estados/dominio/errores';
 import { TRANSICIONES } from '../../estados/dominio/entidades';
+import { esClienteMostrador } from '../dominio/mostrador';
+
+// Mismo texto que VentaCajaService.MOTIVO_MONEDERO (no se importa para no
+// crear una dependencia circular entre los dos servicios).
+const MOTIVO_MONEDERO = 'Monedero aplicado en caja';
 
 const ETIQUETAS: Record<string, string> = {
     PENDING: 'Recibido',
@@ -218,6 +223,33 @@ export class OrderPanelService {
                 where: { idOrder: id, status: 'APPROVED' },
                 data: { status: 'REFUNDED' },
             });
+
+            // RN-42: los puntos o el monedero usados en la orden se regresan
+            // con un movimiento inverso (nunca se borra el original).
+            const movimientos = await tx.loyaltyTransaction.findMany({ where: { idOrder: id } });
+            const yaRevertida = movimientos.some((m) => m.transactionType === 'REVERSE');
+            const relevantes = movimientos.filter(
+                (m) => m.transactionType === 'EARN' || m.transactionType === 'REDEEM',
+            );
+            const neto = relevantes.reduce((suma, m) => suma + Number(m.pointsEarned), 0);
+            if (!yaRevertida && relevantes.length > 0 && neto !== 0) {
+                const cliente = await tx.client.update({
+                    where: { id: pedido.idClient },
+                    data: { loyaltyBalance: { decrement: neto } },
+                });
+                await tx.loyaltyTransaction.create({
+                    data: {
+                        idClient: pedido.idClient,
+                        idLoyaltyProgram: relevantes[0].idLoyaltyProgram,
+                        idOrder: id,
+                        transactionType: 'REVERSE',
+                        pointsEarned: -neto,
+                        balanceAfter: cliente.loyaltyBalance,
+                        reason: `Orden #${id} rechazada (RN-42)`,
+                        responsible: by,
+                    },
+                });
+            }
         });
 
         await this.auditoria.registrarPorUsuario(
@@ -271,6 +303,7 @@ export class OrderPanelService {
             },
             statusHistory: { orderBy: [{ at: 'asc' as const }, { id: 'asc' as const }] },
             payments: { orderBy: [{ createdAt: 'desc' as const }, { id: 'desc' as const }] },
+            loyaltyTransactions: true,
         };
     }
 
@@ -311,7 +344,7 @@ export class OrderPanelService {
             statusLabel: ETIQUETAS[pedido.status] ?? pedido.status,
             idLocation: pedido.idLocation,
             idClient: pedido.idClient,
-            clientName: pedido.client
+            clientName: pedido.client && !esClienteMostrador(pedido.client)
                 ? `${pedido.client.firstName} ${pedido.client.lastName}`.trim()
                 : null,
             itemsSummary,
@@ -436,19 +469,26 @@ export class OrderPanelService {
         const { state, method } = this.estadoPago(pedido, total);
         const principal = pagos.find((pago) => pago.status === 'APPROVED') ?? pagos[0];
 
+        // Monedero usado en caja: el total ya viene descontado.
+        const walletApplied = Math.round(
+            ((pedido.loyaltyTransactions ?? []) as any[])
+                .filter((m) => m.transactionType === 'REDEEM' && m.reason === MOTIVO_MONEDERO)
+                .reduce((suma, m) => suma - Number(m.pointsEarned), 0) * 100,
+        ) / 100;
+
         return {
             method: method ?? 'CASH',
             state,
             cardLast4: null,
             providerPaymentId: principal?.providerPaymentId ?? null,
-            subtotal: total,
-            walletApplied: 0,
+            subtotal: Math.round((total + walletApplied) * 100) / 100,
+            walletApplied,
             total,
         };
     }
 
     private async aCliente(cliente: any): Promise<ClientSummary | null> {
-        if (!cliente) return null;
+        if (!cliente || esClienteMostrador(cliente)) return null;
 
         const ordersCount = await this.prisma.order.count({
             where: { idClient: cliente.id },
@@ -517,7 +557,8 @@ export class OrderPanelService {
         });
     }
 
-    private async sucursalDe(usuario: PayloadJwt, solicitada?: string): Promise<number> {
+    // Público: también lo usa VentaCajaService.
+    async sucursalDe(usuario: PayloadJwt, solicitada?: string): Promise<number> {
         if (solicitada !== undefined &&
             (!Number.isInteger(Number(solicitada)) || Number(solicitada) <= 0)) {
             throw new BadRequestException('Sucursal invalida.');

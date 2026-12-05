@@ -4,6 +4,7 @@ import { OrdersController } from './orders.controller';
 import { OrderPanelController } from './controlador/order-panel.controller';
 import { OrdersService } from './orders.service';
 import { OrderPanelService } from './servicio/order-panel.service';
+import { VentaCajaService } from './servicio/venta-caja.service';
 import { ORDER_REPOSITORY } from './orders.tokens';
 import { PrismaOrderRepository } from './infra/order-prisma.repository';
 
@@ -15,6 +16,7 @@ import { PrismaOrderRepository } from './infra/order-prisma.repository';
   providers: [
     OrdersService,
     OrderPanelService,
+    VentaCajaService,
     {
       provide: ORDER_REPOSITORY,
       useClass: PrismaOrderRepository,

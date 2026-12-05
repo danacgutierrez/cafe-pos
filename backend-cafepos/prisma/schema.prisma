@@ -131,7 +131,39 @@ model Usuario {
   idClient           Int?      @unique
   client             Client?   @relation(fields: [idClient], references: [id])
 
+  passwordResetTokens PasswordResetToken[]
+  notificationReads   NotificationRead[]
+
   @@map("usuarios")
+}
+
+// Recuperar acceso (panel): token de un solo uso que vence en 1 hora. Se
+// guarda el HASH del token, nunca el token: quien lea la tabla no puede usarlo.
+model PasswordResetToken {
+  id        Int       @id @default(autoincrement())
+  idUser    Int
+  tokenHash String    @unique @db.VarChar(64)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  usuario Usuario @relation(fields: [idUser], references: [id], onDelete: Cascade)
+
+  @@index([idUser])
+  @@map("password_reset_tokens")
+}
+
+// Notificaciones del panel: se calculan de órdenes e inventario; aquí solo
+// se recuerda cuáles ya leyó cada persona.
+model NotificationRead {
+  idUser         Int
+  idNotification Int
+  readAt         DateTime @default(now())
+
+  usuario Usuario @relation(fields: [idUser], references: [id], onDelete: Cascade)
+
+  @@id([idUser, idNotification])
+  @@map("notification_reads")
 }
 
 model LoyaltyProgram {

@@ -56,4 +56,11 @@ export class CreateOrderDto {
   @IsPositive()
   @IsOptional()
   rewardProductId?: number;
+
+  // Sucursal que atiende el pedido. Sin valor: la sucursal 1 (la única que
+  // el portal del cliente maneja hoy).
+  @IsInt()
+  @IsPositive()
+  @IsOptional()
+  idLocation?: number;
 }

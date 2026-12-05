@@ -78,8 +78,8 @@ El panel es una tercera aplicación, en Angular, en la carpeta `admin-cafepos`.
 Consume el mismo backend e incluye acceso de administrador, listado, alta,
 detalle, edición y desactivación de staff (A4 · Personal).
 
-1. Arranca el backend. Para trabajar con MySQL real, usa `PANEL_STUBS=false`
-   en `backend-cafepos/.env`. No habilites stubs para validar operaciones reales.
+1. Arranca el backend contra MySQL. Ya no hay stubs: aplica las migraciones
+   (`npx prisma migrate deploy`) y corre `npm run start:dev`.
 
 2. Instala y arranca el panel:
 

@@ -103,6 +103,11 @@ function crearPrisma() {
             updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         },
         orderStatusHistory: { create: jest.fn().mockResolvedValue({}) },
+        loyaltyTransaction: {
+            findMany: jest.fn().mockResolvedValue([]),
+            create: jest.fn().mockResolvedValue({}),
+        },
+        client: { update: jest.fn().mockResolvedValue({ loyaltyBalance: 0 }) },
     };
     prisma.$transaction = jest.fn(async (cb: any) => cb(prisma));
     return prisma;
@@ -391,6 +396,50 @@ describe('OrderPanelService · A5 rechazo', () => {
             reasonLabel: 'Sin insumos',
             message: 'sin matcha',
         });
+        // Sin movimientos de lealtad no hay nada que revertir.
+        expect(prisma.loyaltyTransaction.create).not.toHaveBeenCalled();
+    });
+
+    it('al rechazar regresa los puntos usados en la orden (RN-42)', async () => {
+        const { service, prisma } = crearServicio();
+        prisma.order.findUnique
+            .mockResolvedValueOnce(pedido({ status: 'PENDING' }))
+            .mockResolvedValueOnce(pedido({ status: 'REJECTED' }));
+        prisma.loyaltyTransaction.findMany.mockResolvedValue([
+            { transactionType: 'REDEEM', pointsEarned: -9, idLoyaltyProgram: 1 },
+        ]);
+        prisma.client.update.mockResolvedValue({ loyaltyBalance: 29 });
+
+        await service.reject(1, { reason: 'OTHER', message: 'cerramos' } as any, staff());
+
+        expect(prisma.client.update).toHaveBeenCalledWith({
+            where: { id: 5 },
+            data: { loyaltyBalance: { decrement: -9 } },
+        });
+        expect(prisma.loyaltyTransaction.create).toHaveBeenCalledWith({
+            data: expect.objectContaining({
+                idClient: 5,
+                idOrder: 1,
+                transactionType: 'REVERSE',
+                pointsEarned: 9,
+                balanceAfter: 29,
+            }),
+        });
+    });
+
+    it('no revierte dos veces los puntos de una orden', async () => {
+        const { service, prisma } = crearServicio();
+        prisma.order.findUnique
+            .mockResolvedValueOnce(pedido({ status: 'PENDING' }))
+            .mockResolvedValueOnce(pedido({ status: 'REJECTED' }));
+        prisma.loyaltyTransaction.findMany.mockResolvedValue([
+            { transactionType: 'REDEEM', pointsEarned: -9, idLoyaltyProgram: 1 },
+            { transactionType: 'REVERSE', pointsEarned: 9, idLoyaltyProgram: 1 },
+        ]);
+
+        await service.reject(1, { reason: 'OTHER', message: 'cerramos' } as any, staff());
+
+        expect(prisma.loyaltyTransaction.create).not.toHaveBeenCalled();
     });
 });
 

@@ -67,6 +67,9 @@ export abstract class OrderDetail {
 // Al guardar, la BD todavia no asigno id/createdAt ni las relaciones.
 export type NewOrder = Omit<Order, 'id' | 'createdAt' | 'status' | 'loyaltyTransactions'> & {
     loyaltyTransactions: NewLoyaltyTransaction[];
+    // Panel: sucursal que atiende y canal de entrada (APP_PICKUP / APP_DELIVERY).
+    idLocation?: number;
+    origin?: string;
 };
 
 export class LoyaltyProgram {

@@ -3,4 +3,4 @@ dist/
 coverage/
 .env
 src/generado/
-uploads/
+/uploads/

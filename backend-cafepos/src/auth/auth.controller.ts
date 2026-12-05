@@ -1,10 +1,8 @@
-// Rutas /auth/registro, /auth/login y /auth/yo.
-import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
+// Rutas /auth/registro y /auth/login. (/auth/yo: ver src/sesion.)
+import { Body, Controller, HttpCode, Post } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { LoginDto, RegistroDto, TokenDto } from './dto/auth.dto';
 import { Publico } from './decoradores/publico.decorator';
-import { UsuarioActual } from './decoradores/usuario-actual.decorator';
-import type { PayloadJwt } from './dominio/usuario';
 
 @Controller('auth')
 export class AuthController {
@@ -26,10 +24,6 @@ export class AuthController {
     return this.auth.login(dto);
   }
 
-  // Protegida (no tiene @Publico). Regresa lo que venia dentro del token:
-  // el servidor no guardo nada, todo viajo en el token.
-  @Get('yo')
-  yo(@UsuarioActual() usuario: PayloadJwt) {
-    return usuario;
-  }
+  // GET /auth/yo vive en SesionPanelController (src/sesion): regresa el
+  // contenido del token más nombre, sucursal y mustChangePassword.
 }
