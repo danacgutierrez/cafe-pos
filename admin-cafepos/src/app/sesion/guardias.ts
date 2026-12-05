@@ -15,7 +15,7 @@ import { Sesion } from './sesion';
 export const soloPersonal: CanActivateFn = () => {
   const sesion = inject(Sesion);
   if (sesion.esPersonal()) return true;
-  return inject(Router).createUrlTree(['/login']);
+  return inject(Router).createUrlTree(['/login'], { queryParams: { motivo: 'sin-sesion' } });
 };
 
 /** Zona "Administración". El staff ve la pantalla de acceso restringido. */

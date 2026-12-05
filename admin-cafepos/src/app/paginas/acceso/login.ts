@@ -23,6 +23,11 @@ import { MarcoAcceso } from './marco-acceso';
       @if (motivo === 'vencio') {
         <div class="aviso aviso--atencion" role="status">Tu sesión venció o ya no es válida. Vuelve a entrar.</div>
       }
+      @if (motivo === 'sin-sesion') {
+        <div class="aviso aviso--atencion" role="alert">
+          <strong>Acceso restringido.</strong> Debes iniciar sesión para acceder al panel administrativo.
+        </div>
+      }
       @if (problema(); as p) {
         <div class="aviso aviso--error" role="alert">{{ p }}</div>
       }
