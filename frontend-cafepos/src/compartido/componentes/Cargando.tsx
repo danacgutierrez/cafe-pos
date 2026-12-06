@@ -1,8 +1,8 @@
-export function Cargando() {
+export function Cargando({ texto = 'Preparando tu matcha…' }: { texto?: string }) {
   return (
-    <div className="cargando" role="status" aria-label="Cargando">
-      <div className="cargando__rueda" />
-      <p>Preparando tu café…</p>
+    <div className="estado-vista" role="status" aria-live="polite">
+      <div className="cargando__rueda" aria-hidden="true" />
+      <p>{texto}</p>
     </div>
   );
 }

@@ -1,7 +1,13 @@
+// Figma 21 · Perfil: cabecera con monedero y pedidos, menú y edición de datos.
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useSesion } from '../contexto/SesionContext.tsx';
-import { Campo } from '../../../compartido/componentes/Campo.tsx';
+import { usePedidos } from '../../pedidos/hooks/usePedidos.ts';
+import { BarraSuperior } from '../../../compartido/componentes/BarraSuperior.tsx';
+import { BotonPrincipal } from '../../../compartido/componentes/BotonPrincipal.tsx';
+import { Icono } from '../../../compartido/componentes/Icono.tsx';
+import { Entrada } from '../../../compartido/componentes/Entrada.tsx';
+import { dinero } from '../../../compartido/utilidades/formato.ts';
 import { Cargando } from '../../../compartido/componentes/Cargando.tsx';
 import { MensajeError } from '../../../compartido/componentes/MensajeError.tsx';
 import { traerMisPuntos } from '../../recompensas/servicios/recompensas.ts';
@@ -14,6 +20,7 @@ import {
 export default function PaginaPerfil() {
   const { usuario, perfil, cargandoPerfil, actualizarPerfil, salir } = useSesion();
   const idClient = usuario?.idClient;
+  const pedidos = usePedidos().lista;
   const [puntos, setPuntos] = useState<number | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -115,90 +122,74 @@ export default function PaginaPerfil() {
 
   if (!usuario) return null;
   if (cargando || cargandoPerfil) return <Cargando />;
-  if (error) return <MensajeError mensaje={error} onReintentar={() => void cargar()} />;
+  if (error) return <div className="pantalla"><MensajeError mensaje={error} onReintentar={() => void cargar()} /></div>;
 
   const nombreMostrado = perfil
     ? `${perfil.firstName} ${perfil.lastName}`.trim()
     : usuario.correo.split('@')[0];
 
+  const iniciales = (perfil ? `${perfil.firstName.charAt(0)}${perfil.lastName.charAt(0)}` : usuario.correo.charAt(0)).toUpperCase();
+
+  if (editando) {
+    return (
+      <form className="pantalla pantalla--con-pie" onSubmit={guardar} noValidate>
+        <BarraSuperior titulo="Mis datos">
+          <button type="button" className="enlace" onClick={cancelarEdicion} disabled={enviando}>Cancelar</button>
+        </BarraSuperior>
+        {errorGeneral && <p className="aviso aviso--error" role="alert">{errorGeneral}</p>}
+        <Entrada icono="persona" etiqueta="Nombre" error={errores.firstName}>
+          <input value={firstName} maxLength={100} autoComplete="given-name" aria-invalid={Boolean(errores.firstName)}
+            onChange={(e) => { setFirstName(e.target.value); limpiar('firstName'); }} />
+        </Entrada>
+        <Entrada icono="persona" etiqueta="Apellido" error={errores.lastName}>
+          <input value={lastName} maxLength={100} autoComplete="family-name" aria-invalid={Boolean(errores.lastName)}
+            onChange={(e) => { setLastName(e.target.value); limpiar('lastName'); }} />
+        </Entrada>
+        <Entrada icono="telefono" etiqueta="Teléfono" error={errores.phoneNumber}>
+          <input type="tel" value={phoneNumber} maxLength={20} autoComplete="tel" aria-invalid={Boolean(errores.phoneNumber)}
+            onChange={(e) => { setPhoneNumber(e.target.value); limpiar('phoneNumber'); }} />
+        </Entrada>
+        <p className="texto-ayuda">Tu correo ({usuario.correo}) no se puede cambiar.</p>
+        <div className="pie-fijo">
+          <BotonPrincipal type="submit" disabled={enviando}>{enviando ? 'Guardando…' : 'Guardar cambios'}</BotonPrincipal>
+        </div>
+      </form>
+    );
+  }
+
   return (
-    <>
-      <div className="pagina__encabezado">
-        <h1>Mi perfil</h1>
-        <p className="pagina__bajada">Tus datos y un atajo a lo que más usas.</p>
-      </div>
+    <div className="pantalla">
+      <BarraSuperior titulo="Perfil" />
 
-      <div className="perfil">
-        <section className="tarjeta-form">
-          <div className="perfil__avatar" aria-hidden="true">
-            {usuario.correo.charAt(0).toUpperCase()}
-          </div>
+      <section className="perfil-cabeza">
+        <span className="avatar" aria-hidden="true">{iniciales}</span>
+        <div>
           <h2>{nombreMostrado}</h2>
-          <dl className="perfil__datos">
-            <div><dt>Correo</dt><dd>{usuario.correo}</dd></div>
-            <div><dt>Nombre</dt><dd>{perfil?.firstName ?? '—'}</dd></div>
-            <div><dt>Apellido</dt><dd>{perfil?.lastName ?? '—'}</dd></div>
-            <div><dt>Teléfono</dt><dd>{perfil?.phoneNumber ?? '—'}</dd></div>
-            <div><dt>Rol</dt><dd>{usuario.rol === 'client' ? 'Cliente' : usuario.rol}</dd></div>
-            <div><dt>ID de cliente</dt><dd>{usuario.idClient ?? 'Sin vincular'}</dd></div>
-            <div>
-              <dt>Puntos</dt>
-              <dd className="numero">
-                {puntos === null ? 'Aún no tienes puntos' : puntos}
-              </dd>
-            </div>
-          </dl>
+          <p>{usuario.correo}</p>
+          <div className="perfil-cabeza__sellos">
+            <span className="sello sello--azul">{puntos === null ? 'Sin monedero' : `${dinero(puntos, true)} monedero`}</span>
+            <span className="sello sello--verde">{pedidos.length} {pedidos.length === 1 ? 'pedido' : 'pedidos'}</span>
+          </div>
+        </div>
+      </section>
 
-          {aviso && <p className="aviso aviso--exito">{aviso}</p>}
+      {aviso && <p className="aviso aviso--exito" role="status">{aviso}</p>}
 
-          {editando ? (
-            <form className="perfil__formulario" onSubmit={guardar} noValidate>
-              <h3>Editar mis datos</h3>
-              {errorGeneral && <p className="aviso aviso--error">{errorGeneral}</p>}
-              <div className="formulario__dos-columnas">
-                <Campo etiqueta="Nombre" error={errores.firstName}>
-                  <input className="campo__control" value={firstName} maxLength={100}
-                    aria-invalid={Boolean(errores.firstName)}
-                    onChange={(e) => { setFirstName(e.target.value); limpiar('firstName'); }} />
-                </Campo>
-                <Campo etiqueta="Apellido" error={errores.lastName}>
-                  <input className="campo__control" value={lastName} maxLength={100}
-                    aria-invalid={Boolean(errores.lastName)}
-                    onChange={(e) => { setLastName(e.target.value); limpiar('lastName'); }} />
-                </Campo>
-              </div>
-              <Campo etiqueta="Teléfono" error={errores.phoneNumber}>
-                <input className="campo__control" type="tel" value={phoneNumber} maxLength={20}
-                  aria-invalid={Boolean(errores.phoneNumber)}
-                  onChange={(e) => { setPhoneNumber(e.target.value); limpiar('phoneNumber'); }} />
-              </Campo>
-              <div className="perfil__acciones">
-                <button className="boton" type="submit" disabled={enviando}>
-                  {enviando ? 'Guardando…' : 'Guardar cambios'}
-                </button>
-                <button className="boton boton--secundario" type="button" onClick={cancelarEdicion}
-                  disabled={enviando}>
-                  Cancelar
-                </button>
-              </div>
-            </form>
-          ) : (
-            <div className="perfil__acciones">
-              <button className="boton" onClick={empezarEdicion} disabled={!perfil}>
-                Editar perfil
-              </button>
-              <button className="boton boton--secundario" onClick={salir}>Cerrar sesión</button>
-            </div>
-          )}
-        </section>
+      <nav className="tarjeta tarjeta--lista menu-lista" aria-label="Mi cuenta">
+        <Link to="/pedidos"><Icono nombre="recibo" /> <span>Mis pedidos</span> <Icono nombre="adelante" tam={18} /></Link>
+        <Link to="/recompensas?vista=historial"><Icono nombre="regalo" /> <span>Historial del monedero</span> <Icono nombre="adelante" tam={18} /></Link>
+        <button type="button" onClick={empezarEdicion} disabled={!perfil}><Icono nombre="lapiz" /> <span>Editar mis datos</span> <Icono nombre="adelante" tam={18} /></button>
+      </nav>
 
-        <aside className="resumen">
-          <h2>Accesos rápidos</h2>
-          <Link to="/pedidos" className="boton boton--ancho boton--secundario">Mis pedidos</Link>
-          <Link to="/recompensas" className="boton boton--ancho boton--secundario">Mis recompensas</Link>
-          <Link to="/menu" className="boton boton--ancho">Hacer un pedido</Link>
-        </aside>
-      </div>
-    </>
+      <section className="tarjeta tarjeta--lista menu-lista">
+        <div className="menu-lista__dato"><Icono nombre="telefono" /> <span>Teléfono</span> <small>{perfil?.phoneNumber ?? '—'}</small></div>
+        <div className="menu-lista__dato"><Icono nombre="correo" /> <span>Correo</span> <small>{usuario.correo}</small></div>
+      </section>
+
+      <nav className="tarjeta tarjeta--lista menu-lista">
+        <button type="button" className="menu-lista__peligro" onClick={salir}><Icono nombre="salir" /> <span>Cerrar sesión</span> <Icono nombre="adelante" tam={18} /></button>
+      </nav>
+    </div>
   );
 }
+

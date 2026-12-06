@@ -8,8 +8,11 @@ import {
 } from '../api/api.ts';
 import { Cargando } from './Cargando.tsx';
 import { MensajeError } from './MensajeError.tsx';
-import { Encabezado } from './Encabezado.tsx';
-import { PiePagina } from './PiePagina.tsx';
+import { BarraNavegacion } from './BarraNavegacion.tsx';
+
+// Pantallas que muestran la barra inferior (el resto son flujos con su
+// propio botón fijo abajo, como en el Figma).
+const CON_NAVEGACION = /^\/(inicio|menu|recompensas|perfil|pedidos)\/?$/;
 
 export function Layout() {
   const { aviso, descartarAviso } = useSesion();
@@ -57,15 +60,14 @@ export function Layout() {
   }
 
   return (
-    <div className="disposicion">
-      <Encabezado />
+    <div className={`app ${CON_NAVEGACION.test(pathname) ? 'app--con-navegacion' : ''}`}>
       {aviso && (
         <div className="aviso-sesion" role="alert">
           <span>{aviso}</span>
           <button className="enlace" onClick={descartarAviso}>Entendido</button>
         </div>
       )}
-      <main className="disposicion__contenido">
+      <main className="app__contenido">
         {verificando ? (
           <Cargando />
         ) : backendCaido ? (
@@ -79,7 +81,7 @@ export function Layout() {
           </Suspense>
         )}
       </main>
-      <PiePagina />
+      {CON_NAVEGACION.test(pathname) && <BarraNavegacion />}
     </div>
   );
 }

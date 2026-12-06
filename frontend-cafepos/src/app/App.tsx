@@ -4,6 +4,8 @@ import { Layout } from '../compartido/componentes/Layout.tsx';
 import { NoEncontrado } from '../compartido/componentes/NoEncontrado.tsx';
 import { RutaProtegida } from '../compartido/componentes/RutaProtegida.tsx';
 
+const PaginaInicio = lazy(() => import('../caracteristicas/inicio/PaginaInicio.tsx'));
+const PaginaPersonalizar = lazy(() => import('../caracteristicas/catalogo/paginas/PaginaPersonalizar.tsx'));
 const PaginaMenu = lazy(() => import('../caracteristicas/catalogo/paginas/PaginaMenu.tsx'));
 const PaginaCarrito = lazy(() => import('../caracteristicas/carrito/paginas/PaginaCarrito.tsx'));
 const PaginaEntrar = lazy(() => import('../caracteristicas/sesion/paginas/PaginaEntrar.tsx'));
@@ -18,11 +20,12 @@ export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<Navigate to="/menu" replace />} />
+        <Route index element={<Navigate to="/inicio" replace />} />
 
         {/* Flujo público del cliente */}
+        <Route path="inicio" element={<PaginaInicio />} />
         <Route path="menu" element={<PaginaMenu />} />
-        <Route path="menu/:idBebida" element={<PaginaMenu />} />
+        <Route path="menu/:idBebida" element={<PaginaPersonalizar />} />
         <Route path="carrito" element={<PaginaCarrito />} />
         <Route path="entrar" element={<PaginaEntrar />} />
         <Route path="registro" element={<PaginaRegistro />} />

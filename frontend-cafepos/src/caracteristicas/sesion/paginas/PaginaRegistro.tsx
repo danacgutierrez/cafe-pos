@@ -1,7 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useSesion } from '../contexto/SesionContext.tsx';
-import { Campo } from '../../../compartido/componentes/Campo.tsx';
+import { Entrada } from '../../../compartido/componentes/Entrada.tsx';
+import { BotonPrincipal } from '../../../compartido/componentes/BotonPrincipal.tsx';
+import { BarraSuperior } from '../../../compartido/componentes/BarraSuperior.tsx';
+import { Icono } from '../../../compartido/componentes/Icono.tsx';
 import { erroresDelServicio, mensajeDeError } from '../../../compartido/api/errores.ts';
 import type { ErroresCampo } from '../../../compartido/api/errores.ts';
 
@@ -17,6 +20,7 @@ export default function PaginaRegistro() {
   const [errores, setErrores] = useState<ErroresCampo>({});
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [verPassword, setVerPassword] = useState(false);
 
   function validar(): ErroresCampo {
     const e: ErroresCampo = {};
@@ -47,7 +51,7 @@ export default function PaginaRegistro() {
         lastName: lastName.trim(),
         phoneNumber: phoneNumber.trim(),
       });
-      navegar('/menu', { replace: true });
+      navegar('/inicio', { replace: true });
     } catch (e) {
       const delServicio = erroresDelServicio(e, ['correo', 'password', 'firstName', 'lastName', 'phoneNumber']);
       const mensaje = mensajeDeError(e, 'No se pudo crear la cuenta.');
@@ -66,46 +70,57 @@ export default function PaginaRegistro() {
   }
 
   return (
-    <div className="autenticacion">
-      <form className="formulario" onSubmit={enviar} noValidate>
-        <p className="formulario__marca">☕ Cafepos</p>
-        <h1>Crea tu cuenta</h1>
-        <p className="formulario__bajada">Empieza a juntar puntos desde tu primer pedido.</p>
-        {errorGeneral && <p className="aviso aviso--error">{errorGeneral}</p>}
+    <div className="pantalla pantalla--acceso">
+      <BarraSuperior atras={true} />
+      <form className="acceso" onSubmit={enviar} noValidate>
+        <img src="/logo.svg" alt="mima" className="acceso__logo" />
+        <h1>Crea tu <em>cuenta</em></h1>
+        <p className="acceso__bajada">Guarda tus favoritos y gana monedero con cada pedido.</p>
+        {errorGeneral && <p className="aviso aviso--error" role="alert">{errorGeneral}</p>}
 
-        <div className="formulario__dos-columnas">
-          <Campo etiqueta="Nombre" error={errores.firstName}>
-            <input className="campo__control" value={firstName} aria-invalid={Boolean(errores.firstName)}
+        <div className="dos-columnas">
+          <Entrada icono="persona" etiqueta="Nombre" error={errores.firstName}>
+            <input placeholder="Nombre" autoComplete="given-name" value={firstName} aria-invalid={Boolean(errores.firstName)}
               onChange={(e) => { setFirstName(e.target.value); limpiar('firstName'); }} />
-          </Campo>
-          <Campo etiqueta="Apellido" error={errores.lastName}>
-            <input className="campo__control" value={lastName} aria-invalid={Boolean(errores.lastName)}
+          </Entrada>
+          <Entrada icono="persona" etiqueta="Apellido" error={errores.lastName}>
+            <input placeholder="Apellido" autoComplete="family-name" value={lastName} aria-invalid={Boolean(errores.lastName)}
               onChange={(e) => { setLastName(e.target.value); limpiar('lastName'); }} />
-          </Campo>
+          </Entrada>
         </div>
 
-        <Campo etiqueta="Teléfono" error={errores.phoneNumber}>
-          <input className="campo__control" type="tel" value={phoneNumber} maxLength={20}
-            aria-invalid={Boolean(errores.phoneNumber)}
-            onChange={(e) => { setPhoneNumber(e.target.value); limpiar('phoneNumber'); }} />
-        </Campo>
-
-        <Campo etiqueta="Correo" error={errores.correo}>
-          <input className="campo__control" type="email" autoComplete="email" value={correo}
+        <Entrada icono="correo" etiqueta="Correo electrónico" error={errores.correo}>
+          <input type="email" placeholder="Correo electrónico" autoComplete="email" value={correo}
             aria-invalid={Boolean(errores.correo)}
             onChange={(e) => { setCorreo(e.target.value); limpiar('correo'); }} />
-        </Campo>
+        </Entrada>
 
-        <Campo etiqueta="Contraseña (8 caracteres o más)" error={errores.password}>
-          <input className="campo__control" type="password" autoComplete="new-password" value={password}
+        <Entrada icono="telefono" etiqueta="Teléfono" error={errores.phoneNumber}>
+          <input type="tel" placeholder="Teléfono" autoComplete="tel" value={phoneNumber} maxLength={20}
+            aria-invalid={Boolean(errores.phoneNumber)}
+            onChange={(e) => { setPhoneNumber(e.target.value); limpiar('phoneNumber'); }} />
+        </Entrada>
+
+        <Entrada
+          icono="candado"
+          etiqueta="Contraseña (8 caracteres o más)"
+          error={errores.password}
+          extra={
+            <button type="button" className="icono-boton" aria-label={verPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              aria-pressed={verPassword} onClick={() => setVerPassword(!verPassword)}>
+              <Icono nombre="ojo" tam={18} />
+            </button>
+          }
+        >
+          <input type={verPassword ? 'text' : 'password'} placeholder="Contraseña (8 o más)" autoComplete="new-password" value={password}
             aria-invalid={Boolean(errores.password)}
             onChange={(e) => { setPassword(e.target.value); limpiar('password'); }} />
-        </Campo>
+        </Entrada>
 
-        <button className="boton boton--ancho" type="submit" disabled={enviando}>
+        <BotonPrincipal type="submit" disabled={enviando}>
           {enviando ? 'Creando…' : 'Crear cuenta'}
-        </button>
-        <p className="formulario__pie">¿Ya tienes cuenta? <Link to="/entrar">Entra</Link></p>
+        </BotonPrincipal>
+        <p className="acceso__pie">¿Ya tienes cuenta? <Link to="/entrar">Inicia sesión</Link></p>
       </form>
     </div>
   );

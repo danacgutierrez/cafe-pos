@@ -79,6 +79,9 @@ export interface Beverage {
   isActive: boolean;
   allowsMilk: boolean;
   recipe?: Recipe | null;
+  // Los da de alta el admin en "Productos y recetas" (pueden faltar).
+  description?: string | null;
+  imageUrl?: string | null;
 }
 
 export interface Catalogo {

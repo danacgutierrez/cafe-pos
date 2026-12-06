@@ -31,3 +31,9 @@ export async function cancelarPedido(id: number): Promise<Pedido> {
   const r = await api.patch<Pedido>(`/orders/${id}/cancel`);
   return r.data;
 }
+
+// POST /orders/:id/arrived — HU 16: "Ya llegué" (avisa al staff en el panel).
+export async function avisarLlegada(id: number): Promise<{ id: number; arrivedAt: string }> {
+  const r = await api.post<{ id: number; arrivedAt: string }>(`/orders/${id}/arrived`);
+  return r.data;
+}

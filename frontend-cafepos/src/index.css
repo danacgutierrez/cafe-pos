@@ -1,21 +1,5 @@
+/* Estilos del portal del cliente (Figma "Storyboard - cliente"). */
 @import './estilos/base.css';
-@import './estilos/layout.css';
-@import './estilos/encabezado.css';
-@import './estilos/pie.css';
-@import './estilos/botones.css';
-@import './estilos/encabezados-pagina.css';
-@import './estilos/catalogo.css';
-@import './estilos/avisos.css';
-@import './estilos/etiquetas.css';
-@import './estilos/personalizador.css';
-@import './estilos/campos.css';
-@import './estilos/carrito.css';
-@import './estilos/resumen.css';
-@import './estilos/autenticacion.css';
-@import './estilos/checkout.css';
-@import './estilos/estados.css';
-@import './estilos/pedidos.css';
-@import './estilos/recompensas.css';
-@import './estilos/perfil.css';
-@import './estilos/estados-consulta.css';
-@import './estilos/responsive.css';
+@import './estilos/app.css';
+@import './estilos/componentes.css';
+@import './estilos/paginas.css';
