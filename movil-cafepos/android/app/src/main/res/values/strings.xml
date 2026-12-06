@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Cafe POS Movil</string>
+    <string name="title_activity_main">Cafe POS Movil</string>
+    <string name="package_name">mx.itson.cafepos</string>
+    <string name="custom_url_scheme">mx.itson.cafepos</string>
+</resources>
