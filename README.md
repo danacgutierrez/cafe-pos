@@ -1,18 +1,19 @@
 # Café POS
 
-Sistema de punto de venta con tres proyectos que se ejecutan por separado:
+Sistema de punto de venta con cuatro proyectos que se ejecutan por separado:
 
 | Proyecto | Tecnología | URL local | Documentación |
 | --- | --- | --- | --- |
 | `backend-cafepos` | NestJS, Prisma y MySQL | http://localhost:3000 | [README del backend](backend-cafepos/README.md) |
 | `frontend-cafepos` | React y Vite (portal del cliente) | http://localhost:5173 | [README del frontend](frontend-cafepos/README.md) |
 | `admin-cafepos` | Angular (panel de personal y administradores) | http://localhost:5174 | [README del panel](admin-cafepos/README.md) |
+| `movil-cafepos` | React, Ionic y Capacitor (Android) | APK / emulador | [README móvil](movil-cafepos/README.md) |
 
 ## Requisitos
 
-- **Node.js 24 LTS, versión 24.15.0 o posterior de la rama 24**, y npm. Esta versión cubre los requisitos de los tres proyectos.
+- **Node.js 24 LTS, versión 24.15.0 o posterior de la rama 24**, y npm. Esta versión cubre los requisitos de los cuatro proyectos.
 - **MySQL 8** instalado y en ejecución, con un usuario que pueda crear la base y aplicar sus migraciones.
-- Tres terminales: una por aplicación. El backend debe estar disponible para usar ambos portales.
+- Tres terminales para el backend y los portales web. Para Android se requiere además un emulador o dispositivo físico.
 
 Comprueba las herramientas:
 
@@ -188,3 +189,11 @@ Para pruebas del backend con MySQL real, consulta [la guía de pruebas](backend-
 - **Migraciones fallidas en una base existente:** revisa `npx prisma migrate status`; no borres la base ni reinicies los datos para ocultar el error.
 - **Error de CORS o de conexión desde los portales:** revisa la URL de la API y `CORS_ORIGINS`. Si un puerto está ocupado, libéralo o ajusta las URLs y los orígenes permitidos al puerto realmente utilizado.
 - **Node incompatible:** utiliza la versión recomendada y vuelve a instalar las dependencias con `npm ci`.
+
+## 4. Aplicación móvil
+
+La aplicación móvil utiliza el mismo backend que el portal del
+cliente y el panel administrativo.
+
+Consulta la [documentación móvil](movil-cafepos/README.md)
+para configurar la conexión, generar el APK e instalarlo en Android.
