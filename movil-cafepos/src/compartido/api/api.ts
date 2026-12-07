@@ -1,10 +1,10 @@
-﻿// compartido/api/api.ts — ÚNICO punto de comunicación con el servicio.
+// compartido/api/api.ts — ÚNICO punto de comunicación con el servicio.
 // Aquí se configuran la URL, el token, el sobre { data, meta } y los 401.
 // Ninguna otra capa importa axios ni conoce la forma de la respuesta.
 import axios from 'axios';
 
-// La dirección viene del entorno (VITE_API_URL). El valor por defecto se define
-// en vite.config.ts, así que no está escrito en el código de la aplicación.
+// La dirección se configura mediante VITE_API_URL.
+// El valor alternativo localhost se utiliza para desarrollo web.
 export const URL_API: string = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/+$/, '');
 
 // Eventos globales de conectividad. El 401 sigue usando 'sesion-terminada';
@@ -63,4 +63,3 @@ api.interceptors.response.use(
     return Promise.reject(error);
   },
 );
-
