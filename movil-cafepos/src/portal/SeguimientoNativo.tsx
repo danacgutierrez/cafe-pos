@@ -34,6 +34,6 @@ export function SeguimientoNativo() {
   if (!datos || !usuario?.idClient) return null;
   // Una única consulta alimenta seguimiento, historial y avisos durante la sesión.
   return <div className="avisos-moviles" hidden={!['/perfil', '/seguimiento', '/historial', '/pedidos'].includes(pathname)}>
-    {datos.actualizado && <AvisosPedidos lista={datos.lista} idClient={usuario.idClient} onAbrirPedido={abrirPedido} />}
+    <AvisosPedidos lista={datos.lista} pedidosCargados={Boolean(datos.actualizado)} idClient={usuario.idClient} onAbrirPedido={abrirPedido} />
   </div>;
 }

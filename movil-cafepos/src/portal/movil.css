@@ -32,7 +32,7 @@
 .seguimiento-anterior .error { background: var(--coral-claro); }
 .pantalla--con-pie { padding-bottom: calc(190px + env(safe-area-inset-bottom, 0px)); }
 .boton-redondo { min-width: 48px; min-height: 48px; }
-.avisos-moviles { padding: 16px 20px calc(120px + env(safe-area-inset-bottom, 0px)); }
+.avisos-moviles { padding: 16px 20px; }
 .avisos-moviles .tarjeta { display: grid; gap: 12px; }
 .avisos-moviles h2 { font-size: 1.25rem; }
 .avisos-moviles p { font-size: 0.85rem; }

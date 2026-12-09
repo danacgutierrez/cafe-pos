@@ -72,6 +72,7 @@ export function Layout() {
         </div>
       )}
       <main className="app__contenido">
+        <SeguimientoNativo />
         {verificando ? (
           <Cargando />
         ) : backendCaido ? (
@@ -85,7 +86,6 @@ export function Layout() {
           </Suspense>
         )}
       </main>
-      <SeguimientoNativo />
       {CON_NAVEGACION.test(pathname) && <BarraNavegacion />}
     </div>
     </ProveedorSeguimiento>

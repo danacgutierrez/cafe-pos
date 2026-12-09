@@ -44,6 +44,16 @@ export default function PaginaSeguimiento() {
   const [confirmacion, setConfirmacion] = useState(Boolean(estadoNavegacion?.recienCreado));
   const idValido = Number.isInteger(idPedido) && idPedido > 0;
 
+  // React Router conserva location.state al recargar. Consumimos la marca
+  // sin cerrar la confirmación actual para no volver a mostrarla después.
+  useEffect(() => {
+    if (!estadoNavegacion?.recienCreado) return;
+    navegar(
+      { pathname: ubicacion.pathname, search: ubicacion.search, hash: ubicacion.hash },
+      { replace: true, state: { ...estadoNavegacion, recienCreado: false } },
+    );
+  }, [estadoNavegacion, navegar, ubicacion.pathname, ubicacion.search, ubicacion.hash]);
+
   const [estado, setEstado] = useState<EstadoPedido | null>(null);
   const [resumen, setResumen] = useState<ResumenPago | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -126,7 +136,8 @@ export default function PaginaSeguimiento() {
     return (
       <div className="pantalla pantalla--centrada">
         <div className="ilustracion fondo-verde" aria-hidden="true"><Icono nombre="vaso" tam={72} /></div>
-        <h1 className="titulo-centro">¡Pedido <em>recibido!</em></h1>
+        <h1 className="titulo-centro">¡Pedido <em>registrado!</em></h1>
+        <p className="texto-ayuda texto-centro">Tu pedido fue enviado a la sucursal. Sigue su preparación y entrega desde el seguimiento.</p>
         <p className="texto-rojo">Tu número de pedido: {estado.id}</p>
         <section className="tarjeta tarjeta--relleno">
           {nombres && <p className="tarjeta__titulo">{nombres}</p>}

@@ -13,7 +13,7 @@ const mensajes: Record<EstadoAvisos, string> = {
   error: 'No pudimos comprobar o emitir el aviso nativo. El seguimiento sigue disponible.',
 };
 
-export function AvisosPedidos({ lista, idClient, onAbrirPedido }: { lista: Pedido[]; idClient: number; onAbrirPedido?: (id: number) => void }) {
+export function AvisosPedidos({ lista, idClient, pedidosCargados = true, onAbrirPedido }: { lista: Pedido[]; idClient: number; pedidosCargados?: boolean; onAbrirPedido?: (id: number) => void }) {
   const [estado, setEstado] = useState<EstadoAvisos>('pendiente');
   const [ocupado, setOcupado] = useState(false);
   const vigente = useRef(false);
@@ -35,7 +35,7 @@ export function AvisosPedidos({ lista, idClient, onAbrirPedido }: { lista: Pedid
   }, [idClient]);
 
   useEffect(() => {
-    if (estado !== 'disponible' || document.hidden) return;
+    if (!pedidosCargados || estado !== 'disponible' || document.hidden) return;
     let activo = true;
     void Promise.all([
       detector.current?.(lista, idClient, () => activo && vigente.current),
@@ -44,7 +44,7 @@ export function AvisosPedidos({ lista, idClient, onAbrirPedido }: { lista: Pedid
       if (activo && vigente.current) setEstado('error');
     });
     return () => { activo = false; };
-  }, [lista, idClient, estado]);
+  }, [lista, idClient, estado, pedidosCargados]);
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform() || !onAbrirPedido) return;
@@ -74,6 +74,7 @@ export function AvisosPedidos({ lista, idClient, onAbrirPedido }: { lista: Pedid
   return <section className="tarjeta" aria-label="Avisos de pedidos">
     <h2>Notificaciones de pedidos y entrega</h2>
     <p role={estado === 'error' || estado === 'denegado' ? 'alert' : 'status'}>{mensajes[estado]}</p>
+    {estado !== 'disponible' && <p>Puedes consultar el estado en Seguimiento o Historial y pulsar Actualizar pedidos, sin activar notificaciones.</p>}
     <p className="nota">Te avisamos al estar listo y cuando la cafetería confirme la entrega.
       No repetimos avisos de entregas anteriores al abrir la app.
       No son avisos push: no se detectan cambios con la app cerrada o en segundo plano.</p>
