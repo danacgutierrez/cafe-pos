@@ -47,9 +47,8 @@ export default function PaginaInicio() {
   }
 
   return (
-    <div className="pantalla">
+    <div className="pantalla pantalla--inicio">
       <header className="barra-superior">
-        <img src="/logo.svg" alt="mima" className="marca" />
         <div className="barra-superior__acciones"><BotonCarrito /></div>
       </header>
 

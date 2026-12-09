@@ -1,0 +1,48 @@
+/* Ajustes nativos sobre la interfaz del portal, sin cargar estilos de Ionic. */
+:root { background: var(--mantequilla); }
+.app {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  min-height: 100dvh;
+}
+.app__contenido, .pantalla { min-height: 100dvh; }
+.app--con-navegacion .app__contenido {
+  padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+}
+.navegacion { bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+.navegacion { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.navegacion__pestana { font-size: 0.65rem; padding-inline: 0; }
+.segmentado > a { flex: 1; padding: 12px 6px; border-radius: 16px; text-align: center; text-decoration: none; }
+.segmentado > a.activo { background: var(--azul); color: var(--blanco); }
+.seguimiento-anterior .seguimiento { display: grid; gap: 16px; padding: 20px; }
+.seguimiento-anterior .pedido-cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.seguimiento-anterior .insignia { background: var(--azul-pastel); padding: 6px 10px; border-radius: 20px; }
+.seguimiento-anterior .pasos { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.seguimiento-anterior .pasos li { display: grid; justify-items: center; gap: 8px; font-size: 0.65rem; color: var(--gris); }
+.seguimiento-anterior .pasos .paso-hecho { color: var(--azul); font-weight: 700; }
+.seguimiento-anterior .detalle-lineas { list-style: none; padding: 0; margin: 0; }
+.seguimiento-anterior .detalle-lineas li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--linea); }
+.seguimiento-anterior .detalle-lineas small { display: block; color: var(--gris); }
+.seguimiento-anterior .datos-pedido { margin: 0; display: grid; gap: 10px; }
+.seguimiento-anterior .datos-pedido div { display: flex; justify-content: space-between; gap: 12px; }
+.seguimiento-anterior dd { margin: 0; text-align: right; }
+.seguimiento-anterior .total-pedido { font-weight: 700; }
+.seguimiento-anterior .exito { background: var(--verde-claro); }
+.seguimiento-anterior .error { background: var(--coral-claro); }
+.pantalla--con-pie { padding-bottom: calc(190px + env(safe-area-inset-bottom, 0px)); }
+.boton-redondo { min-width: 48px; min-height: 48px; }
+.avisos-moviles { padding: 16px 20px calc(120px + env(safe-area-inset-bottom, 0px)); }
+.avisos-moviles .tarjeta { display: grid; gap: 12px; }
+.avisos-moviles h2 { font-size: 1.25rem; }
+.avisos-moviles p { font-size: 0.85rem; }
+.avisos-moviles .nota { color: var(--gris); font-size: 0.78rem; }
+.avisos-moviles .boton {
+  display: block;
+  border: 1px solid var(--azul-borde);
+  border-radius: var(--radio-chico);
+  padding: 12px;
+  background: var(--azul-pastel);
+  text-align: center;
+  text-decoration: none;
+}

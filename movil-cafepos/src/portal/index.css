@@ -1,0 +1,5 @@
+/* Estilos del portal del cliente (Figma "Storyboard - cliente"). */
+@import './estilos/base.css';
+@import './estilos/app.css';
+@import './estilos/componentes.css';
+@import './estilos/paginas.css';

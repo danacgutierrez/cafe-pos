@@ -1,0 +1,154 @@
+/* ---------- Armazón: columna móvil centrada ---------- */
+.app {
+  position: relative;
+  max-width: var(--ancho-app);
+  min-height: 100vh;
+  margin: 0 auto;
+  background: var(--mantequilla);
+}
+@media (min-width: 520px) {
+  .app { box-shadow: 0 0 0 1px rgba(15, 31, 74, 0.04), var(--sombra-alta); }
+}
+.app__contenido { min-height: 100vh; }
+.app--con-navegacion .app__contenido { padding-bottom: 104px; }
+
+.pantalla {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 20px 32px;
+  min-height: 100vh;
+}
+.app--con-navegacion .pantalla { min-height: calc(100vh - 104px); }
+.pantalla--con-pie { padding-bottom: 190px; }
+.pantalla--centrada { justify-content: center; align-items: stretch; text-align: center; gap: 12px; }
+
+/* ---------- Barra superior ---------- */
+.barra-superior {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+}
+.barra-superior__titulo { font-size: 1.75rem; flex: 1; min-width: 0; text-wrap: balance; }
+.barra-superior__acciones { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.barra-superior--clara .barra-superior__titulo { color: var(--blanco); font-size: 1.15rem; font-family: 'DM Sans', sans-serif; font-weight: 700; }
+.marca { height: 34px; width: auto; }
+
+.boton-redondo {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: var(--blanco);
+  color: var(--marino);
+  box-shadow: var(--sombra);
+  text-decoration: none;
+}
+.punto-contador {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--rojo);
+  color: var(--blanco);
+  font-size: 0.7rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+/* ---------- Barra de navegación inferior ---------- */
+.navegacion {
+  position: fixed;
+  z-index: 30;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(var(--ancho-app) - 28px), calc(100% - 28px));
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 7px;
+  background: var(--blanco);
+  border-radius: 28px;
+  box-shadow: var(--sombra-alta);
+}
+.navegacion__pestana {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px 6px;
+  border-radius: 20px;
+  color: var(--gris);
+  font-size: 0.72rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+.navegacion__pestana--activa { background: var(--azul-pastel); color: var(--azul); font-weight: 700; }
+
+/* ---------- Pie fijo (total + botón) ---------- */
+.pie-fijo {
+  position: fixed;
+  z-index: 25;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(var(--ancho-app), 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 20px calc(18px + env(safe-area-inset-bottom));
+  background: var(--blanco);
+  border-radius: 26px 26px 0 0;
+  box-shadow: 0 -8px 30px rgba(15, 31, 74, 0.08);
+}
+.pie-fijo--fila { flex-direction: row; align-items: center; }
+.pie-fijo--fila .boton-principal { flex: 1; }
+
+/* ---------- Hoja inferior (bottom sheet) ---------- */
+.velo {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(15, 31, 74, 0.38);
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  animation: aparecer 0.18s ease-out;
+}
+.hoja {
+  width: min(var(--ancho-app), 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 20px calc(26px + env(safe-area-inset-bottom));
+  background: var(--blanco);
+  border-radius: 28px 28px 0 0;
+  animation: subir 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.hoja h2 { font-size: 1.35rem; margin: 6px 0 8px; }
+.hoja__asa { align-self: center; width: 44px; height: 5px; border-radius: 9px; background: var(--mantequilla-oscura); }
+
+.aviso-sesion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 20px 0;
+  padding: 12px 16px;
+  border-radius: var(--radio-chico);
+  background: var(--arena);
+  font-size: 0.88rem;
+}
+
+@keyframes aparecer { from { opacity: 0; } }
+@keyframes subir { from { transform: translateY(100%); } }

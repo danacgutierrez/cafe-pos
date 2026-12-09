@@ -1,17 +1,66 @@
 # Café POS — Aplicación móvil
 
-Aplicación móvil del sistema Café POS, orientada a la consulta y
-seguimiento de pedidos de los clientes.
+Aplicación móvil del sistema Café POS con la interfaz del portal del cliente:
+inicio, menú, personalización, carrito, checkout, seguimiento, recompensas y perfil.
 
 Utiliza el mismo backend y base de datos que el portal del cliente
 y el panel administrativo.
+
+## Interfaz reutilizada del frontend
+
+`src/portal/` contiene una copia de la interfaz de `frontend-cafepos`, incluidos
+sus componentes, estilos y pantallas. La app móvil se compila de forma independiente;
+no necesita importar archivos fuera de `movil-cafepos`.
+
+- Usa `HashRouter` para abrir y recargar rutas dentro de Capacitor.
+- Los adaptadores de API y tipos reutilizan `src/compartido/api/`.
+- El contexto del portal usa la validación móvil mediante `/auth/yo`, sin confiar
+  en la identidad almacenada ni aceptar cuentas de personal.
+- Conserva CapacitorHttp y los avisos READY; añade entrega confirmada (COMPLETED).
+- Seguimiento e Historial tienen acceso directo en la barra inferior. Comparten
+  una única consulta de pedidos propios cada 15 segundos, con actualización manual.
+- El detalle reutiliza el seguimiento móvil anterior: productos, personalización,
+  modalidad, horario, notas, total y «Ya llegué» para pedidos de recogida activos.
+- La configuración de avisos está en Seguimiento, Historial y Perfil. Al tocar
+  una notificación de esta cuenta y servicio se abre el detalle protegido del pedido.
+- Los avisos de entrega no notifican pedidos que ya estaban entregados en la primera
+  consulta y se deduplican independientemente de los avisos de pedido listo.
+- `src/portal/movil.css` adapta áreas seguras y navegación inferior.
+- Los módulos móviles anteriores se conservan como soporte de sesión, seguimiento
+  y notificaciones; `src/App.tsx` monta ahora la interfaz reutilizada.
+
+Para ver el cambio en Android, ejecutar `npm run build` y `npx cap sync android`,
+y volver a generar e instalar el APK. No se modificó `frontend-cafepos`.
+
+Verificación de esta integración: compilación y ESLint correctos, 34 pruebas
+automatizadas aprobadas y recursos web sincronizados con Android. Inicio y acceso
+se comprobaron en navegador con API simulada. El backend local no admite actualmente
+el origen `http://localhost:5175` por CORS; para probar con el servicio real desde
+ese puerto, incluir ese origen en `CORS_ORIGINS` al iniciar el backend.
+Queda pendiente generar e instalar el APK y probarlo en un teléfono.
+
+## Pedidos y seguimiento
+
+Incluye pedidos activos, detalle, historial, actualización manual y aviso de
+llegada para pedidos propios. Flujo, API, reutilización del frontend y matriz de
+pruebas: [docs/pedidos.md](docs/pedidos.md).
+
+## Avisos READY
+
+Notificaciones locales Android con permiso solicitado por acción del usuario,
+deduplicación persistente por servicio/cuenta/pedido y consultas cada 15 segundos
+con la app activa, incluso en Perfil. Si se niega el permiso, falta la capacidad
+o falla, se muestra un aviso y se conserva Actualizar como alternativa.
+No se promete push con la app cerrada.
+Justificación, límites y pruebas físicas pendientes:
+[docs/notificaciones.md](docs/notificaciones.md).
 
 ## Tecnologías
 
 - React 19
 - TypeScript
 - Vite
-- Ionic React 9
+- React Router y Zustand (interfaz reutilizada del portal)
 - Capacitor 9
 - Axios
 - Android SDK
@@ -80,6 +129,10 @@ y sincronizar la aplicación Android.
 ## Iniciar el backend
 
 Desde backend-cafepos, con la base de datos previamente configurada:
+
+Antes de iniciarlo, comprobar `http://localhost:3000/docs` y el proceso que
+escucha el puerto (`Get-NetTCPConnection -LocalPort 3000 -State Listen`).
+Si ya responde, reutilizarlo; no iniciar una segunda instancia.
 
 ```powershell
 $env:PORT = "3000"
@@ -165,6 +218,51 @@ Responsabilidades:
 | GET | /auth/yo | Consultar usuario autenticado |
 | GET | /orders/mine | Consultar pedidos propios |
 
+## Acceso, perfil y navegación
+
+El módulo de acceso sustituye la plantilla inicial de Vite:
+
+- Login breve con correo y contraseña, opción de mostrarla y prevención de envíos repetidos.
+- Acceso exclusivo para clientes. Las cuentas staff/admin deben usar el panel.
+- Validación de la identidad mediante `GET /auth/yo` antes de guardar el token.
+- Recuperación de la sesión al abrir: se consulta de nuevo `/auth/yo`; no se confía en datos de usuario guardados.
+- Un HTTP 401 protegido limpia la sesión y vuelve al acceso. Un fallo de red al validar permite reintentar sin borrar el token.
+- Perfil: consulta `GET /clients/me` y edición de nombre, apellido y teléfono mediante `PATCH /clients/me`. No envía identificadores ni modifica el correo.
+- Logout con confirmación, limpieza local y regreso al acceso. El backend no ofrece revocación: cerrar sesión elimina el token de este dispositivo, no invalida copias del JWT.
+- Navegación inferior: Inicio, Ordenar, Seguimiento, Historial y Perfil.
+  Recompensas sigue disponible desde Inicio y Perfil.
+- Rutas hash y protección por sesión, `viewport-fit=cover`, márgenes de áreas seguras, etiquetas y avisos accesibles.
+
+La dirección del servicio se muestra en acceso/perfil; se configura con `VITE_API_URL` antes de compilar, no mediante una pantalla editable.
+Los avisos nativos se gestionan desde el bloque de avisos en Perfil y el seguimiento
+se mantiene durante la sesión mientras la app está activa.
+
+### Pruebas del módulo
+
+```powershell
+npm test
+npm run lint
+npm run build
+```
+
+Las pruebas automatizadas usan adaptadores Axios simulados, sin conectarse a MySQL ni modificar cuentas.
+Cubren validación, rol de cliente, rutas, contrato del login/perfil, token, HTTP 401, errores de red y cancelación de solicitudes.
+
+Comprobación de interfaz realizada en navegador **con API simulada**: credenciales incorrectas, acceso correcto, navegación, consulta/edición del perfil, cierre de sesión y retorno al login al recibir un 401 protegido.
+Esto no sustituye la prueba integral con el backend real ni las evidencias de teléfono físico.
+
+### Lista de aceptación en el teléfono (pendiente)
+
+1. Configurar una URL accesible desde el teléfono, compilar, sincronizar e instalar el APK.
+2. Entrar con una cuenta cliente existente; comprobar errores con contraseña incorrecta y backend apagado.
+3. Rechazar una cuenta staff/admin sin conservar su sesión.
+4. Abrir Perfil, editar datos y comprobar el cambio desde el portal con la misma cuenta.
+5. Reiniciar la app: debe validar la sesión antes de mostrar contenido protegido.
+6. Reiniciar sin conexión: debe ofrecer reintentar o usar otra cuenta, sin mostrar el perfil sin validar.
+7. Probar un token vencido/inválido: debe volver al login, limpiar la sesión y avisar.
+8. Cerrar sesión, confirmar y usar Atrás: no debe recuperar el perfil.
+9. Revisar teclado, muesca, barra de gestos, foco, legibilidad y controles en un teléfono real.
+
 ## Verificaciones
 
 ```powershell
@@ -235,14 +333,16 @@ La infraestructura móvil, comunicación con el backend y
 autenticación han sido verificadas mediante pantallas temporales
 de diagnóstico.
 
-Las pantallas definitivas, seguimiento de pedidos y notificaciones
-nativas se encuentran en integración.
+El módulo de login, logout, perfil editable y navegación está implementado.
+Sus pruebas automatizadas y de interfaz con API simulada no acreditan todavía
+la integración en un teléfono físico. Seguimiento, historial y notificaciones
+locales están integrados en código; falta comprobar el flujo nativo en teléfono real.
 
 Pendientes:
 
 - Pruebas en un dispositivo físico.
-- Verificación de limpieza automática de sesiones inválidas.
-- Integración de las funcionalidades móviles definitivas.
+- Verificación integral del módulo de acceso/perfil con el servicio real en Android.
+- Validación integral de pedidos, historial y notificaciones nativas en teléfono real.
 - Generación del APK final.
 
 ## Proyecto

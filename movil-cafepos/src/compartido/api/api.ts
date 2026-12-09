@@ -5,7 +5,7 @@ import axios from 'axios';
 
 // La dirección se configura mediante VITE_API_URL.
 // El valor alternativo localhost se utiliza para desarrollo web.
-export const URL_API: string = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/+$/, '');
+export const URL_API: string = (import.meta.env?.VITE_API_URL || 'http://localhost:3000').replace(/\/+$/, '');
 
 // Eventos globales de conectividad. El 401 sigue usando 'sesion-terminada';
 // estos sólo avisan de que el servicio dejó de responder (o volvió a hacerlo).
@@ -35,7 +35,7 @@ function esSobre(valor: unknown): valor is Sobre<unknown> {
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
-  if (token) config.headers.Authorization = `Bearer ${token}`;
+  if (token && !config.headers.Authorization) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
@@ -49,7 +49,7 @@ api.interceptors.response.use(
   (error) => {
     // Sin respuesta (ERR_NETWORK/timeout) el backend está caído: lo avisamos
     // para que cualquier pantalla muestre el estado de reintento.
-    if (axios.isAxiosError(error) && !error.response) {
+    if (axios.isAxiosError(error) && !axios.isCancel(error) && !error.response) {
       window.dispatchEvent(new Event(EVENTO_BACKEND_CAIDO));
     }
     // Un 401 del login son credenciales incorrectas, no una sesión expirada.

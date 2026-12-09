@@ -165,7 +165,7 @@ export default function PaginaCheckout() {
           <span className="icono-caja fondo-azul"><Icono nombre="bolsa" /></span>
           <span className="fila-opcion__texto">
             <strong>Resumen del pedido</strong>
-            <small>{unidades} {unidades === 1 ? 'producto' : 'productos'} · Toca para ver el detalle</small>
+            <small>{unidades} {unidades === 1 ? 'producto' : 'productos'} · Ver detalle</small>
           </span>
           <Icono nombre={resumenAbierto ? 'arriba' : 'abajo'} />
         </button>

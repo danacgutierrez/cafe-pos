@@ -1,0 +1,26 @@
+.pedidos { display: grid; gap: 16px; }
+.barra-pedidos, .pedido-cabecera { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.barra-pedidos h2 { font-size: 1.2rem; }
+.lista-pedidos, .detalle-lineas { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; }
+.pedido-activo { border-left: 5px solid #66422d; }
+.pedido-historial { padding: 18px; gap: 10px; }
+.pedido-cabecera h2, .pedido-cabecera h3 { font-size: 1.1rem; }
+.estado-ready { background: #dceccd; color: #315024; }
+.estado-in_progress { background: #e1edf5; color: #254c68; }
+.estado-cancelled, .estado-rejected { background: #fae1d9; color: #822d1b; }
+.seguimiento { overflow-wrap: anywhere; }
+.pasos { display: grid; grid-template-columns: repeat(4, 1fr); list-style: none; padding: 12px 0; margin: 0; gap: 4px; }
+.pasos li { display: grid; justify-items: center; gap: 8px; color: #746c65; font-size: .7rem; padding: 8px 0; border-bottom: 3px solid #d7cdbf; }
+.pasos .paso-hecho { color: #4d642d; border-color: #67833e; }
+.pasos [aria-current="step"] { font-weight: 800; }
+.detalle-lineas li { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid #e4d8c9; }
+.detalle-lineas li > span { white-space: nowrap; }
+.detalle-lineas small { display: block; color: #685b50; margin-top: 6px; }
+.datos-pedido { margin: 0; display: grid; gap: 12px; }
+.datos-pedido div { display: flex; justify-content: space-between; gap: 16px; }
+.datos-pedido dd { margin: 0; text-align: right; }
+.total-pedido { border-top: 1px solid #e4d8c9; padding-top: 12px; font-weight: 750; }
+.estado-vista { display: grid; gap: 16px; justify-items: center; text-align: center; padding: 28px 16px; border-radius: 16px; }
+.cargando__rueda { width: 28px; height: 28px; border: 3px solid #d7cdbf; border-top-color: #66422d; border-radius: 50%; animation: girar 1s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cargando__rueda { animation: none; } }

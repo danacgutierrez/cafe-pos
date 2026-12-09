@@ -294,6 +294,14 @@ export class OrderPanelService {
             throw new ConflictException('El pedido ya fue entregado, cancelado o rechazado.');
         }
 
+        if (pedido.deliveryMode !== 'PICKUP') {
+            throw new ConflictException('Solo puedes avisar llegada en pedidos para recoger.');
+        }
+
+        if (pedido.arrivedAt) {
+            return { id, arrivedAt: pedido.arrivedAt.toISOString() };
+        }
+
         const arrivedAt = new Date();
         await this.prisma.order.update({
             where: { id },

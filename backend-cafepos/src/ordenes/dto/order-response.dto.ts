@@ -14,6 +14,7 @@ export interface OrderResponseDto {
   status: string;
   fulfillmentType: string;
   createdAt: string;
+  arrivedAt: string | null;
 
   idClient: number;
   idLoyaltyTransaction?: number;
@@ -32,6 +33,7 @@ export function toOrderDto(order: Order): OrderResponseDto {
     status: order.status,
     fulfillmentType: order.fulfillmentType,
     createdAt: order.createdAt.toISOString(),
+    arrivedAt: order.arrivedAt ? order.arrivedAt.toISOString() : null,
     idClient: order.idClient,
     idLoyaltyTransaction: order.idLoyaltyTransaction,
     orderDetails: order.orderDetails ? order.orderDetails.map(toOrderDetailDto) : [],

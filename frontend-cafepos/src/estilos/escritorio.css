@@ -1,0 +1,198 @@
+/* La versión compacta conserva el diseño original para pantallas pequeñas. */
+.navegacion--escritorio { display: none; }
+
+@media (min-width: 900px) {
+  :root { --ancho-app: 1280px; }
+  body { background: var(--mantequilla); }
+  .app { max-width: none; box-shadow: none; }
+  .app__contenido { min-height: calc(100vh - 82px); }
+  .app--con-navegacion .app__contenido { padding-bottom: 0; }
+  .pantalla {
+    width: 100%;
+    max-width: var(--ancho-app);
+    min-height: calc(100vh - 82px);
+    margin: 0 auto;
+    padding: 32px 40px 48px;
+    gap: 20px;
+  }
+  .app--con-navegacion .pantalla { min-height: calc(100vh - 82px); }
+  .pantalla--con-pie { max-width: 960px; padding-bottom: 40px; }
+  .pantalla--centrada { max-width: 720px; }
+  .barra-superior { min-height: 48px; margin-bottom: 4px; }
+  .barra-superior__titulo { font-size: 2.1rem; }
+  .aviso-sesion { max-width: 1200px; margin: 20px auto 0; }
+
+  /* Navegación web persistente, también durante los flujos de compra. */
+  .navegacion--movil { display: none; }
+  .navegacion--escritorio {
+    position: sticky;
+    inset: auto;
+    top: 0;
+    transform: none;
+    width: 100%;
+    min-height: 82px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 16px max(40px, calc((100% - 1200px) / 2));
+    border-radius: 0;
+    border-bottom: 1px solid var(--linea);
+    box-shadow: var(--sombra);
+  }
+  .navegacion__marca { margin-right: auto; padding-right: 28px; flex: none; }
+  .navegacion__pestana {
+    flex-direction: row;
+    gap: 8px;
+    padding: 10px 16px;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+  .navegacion__pestana:not(.navegacion__pestana--activa):hover { background: var(--mantequilla); color: var(--azul); }
+
+  /* Controles de escritorio: bordes suaves, tamaño compacto y acciones claras. */
+  .boton, .boton-principal, .pastilla, .chip, .chip-modalidad,
+  .entrada, .entrada-select, .segmentado, .segmentado button,
+  .boton-redondo, .boton-mas, .icono-boton, .contador, .contador button {
+    border-radius: 10px;
+  }
+  .boton { min-height: 40px; padding: 8px 18px; }
+  .boton-principal {
+    display: inline-flex;
+    align-self: flex-start;
+    width: auto;
+    min-height: 44px;
+    padding: 8px 12px 8px 20px;
+    font-size: 0.92rem;
+    box-shadow: none;
+  }
+  .boton-principal__texto { white-space: normal; }
+  .boton-principal__flecha {
+    position: static;
+    flex: none;
+    width: 28px;
+    height: 28px;
+    margin-left: 12px;
+    border-radius: 7px;
+  }
+  .boton-principal:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
+  .boton-redondo { width: 38px; height: 38px; border: 1px solid var(--linea); box-shadow: none; }
+  .entrada { min-height: 44px; padding-left: 14px; border-color: var(--mantequilla-oscura); box-shadow: none; }
+  .entrada input { height: 42px; }
+  .entrada--suave { min-height: 44px; }
+  .chip { padding: 8px 16px; box-shadow: none; }
+  .chips { flex-wrap: wrap; overflow: visible; }
+  .chip-modalidad { align-self: flex-start; min-width: 240px; box-shadow: none; }
+  .segmentado { align-self: flex-start; min-width: 360px; }
+  .segmentado button { padding: 8px 18px; }
+  .contador { padding: 3px; }
+  .contador button { width: 30px; height: 30px; }
+  .contador--chico button { width: 28px; height: 28px; }
+  .boton-mas:hover, .boton-redondo:hover { filter: brightness(0.94); }
+  .producto:hover { box-shadow: 0 0 0 1px var(--azul-borde), var(--sombra); }
+  .mosaico__tile:hover { transform: translateY(-2px); }
+
+  /* Inicio: una portada amplia sin carruseles que oculten productos. */
+  .pantalla--inicio { display: grid; grid-template-columns: 1fr 1fr; align-content: start; }
+  .pantalla--inicio > .barra-superior,
+  .pantalla--inicio > .titulo-grande,
+  .pantalla--inicio > .seccion-titulo,
+  .pantalla--inicio > .carrusel,
+  .pantalla--inicio > .aviso { grid-column: 1 / -1; }
+  .pantalla--inicio > .tarjeta { justify-content: center; }
+  .pantalla--inicio > .tarjeta-monedero { grid-column: 1 / -1; padding: 18px 24px; }
+  .titulo-grande h1 { font-size: 3rem; }
+  .promo { min-height: 220px; }
+  .promo__texto { padding: 28px; max-width: 70%; }
+  .promo__texto h2 { font-size: 2.1rem; }
+  .promo__foto { right: -10px; width: 200px; height: 200px; }
+  .carrusel {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+  .favorito { width: auto; padding: 14px; background: var(--blanco); border-radius: var(--radio); box-shadow: var(--sombra); }
+  .favorito .foto { width: 100%; height: 180px; margin-bottom: 10px; border-radius: 12px; }
+  .favorito .boton-mas { top: 148px; right: 24px; }
+  .favorito:hover { outline: 1px solid var(--azul-borde); }
+  .favorito strong { font-size: 1rem; }
+
+  .mosaico { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+  .mosaico__tile { min-height: 180px; padding: 20px; border-radius: 16px; }
+  .lista-productos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .lista-productos > li { min-width: 0; }
+  .lista-productos .producto { height: 100%; min-height: 112px; padding: 16px; }
+  .barra-carrito {
+    position: sticky;
+    left: auto;
+    bottom: 24px;
+    transform: none;
+    width: auto;
+    min-width: 360px;
+    align-self: flex-end;
+    margin-top: auto;
+    border-radius: 12px;
+  }
+  .app--con-navegacion .pantalla:has(.barra-carrito) { padding-bottom: 40px; }
+
+  /* Los totales forman parte del contenido: no tapan la pantalla. */
+  .pie-fijo {
+    position: static;
+    transform: none;
+    width: 100%;
+    margin-top: auto;
+    padding: 24px;
+    border: 1px solid var(--linea);
+    border-radius: 16px;
+    box-shadow: var(--sombra);
+  }
+  .pie-fijo > .boton-principal { align-self: flex-end; }
+  .pie-fijo--fila { justify-content: space-between; }
+  .pie-fijo--fila .boton-principal { flex: none; }
+  .pie-fijo .texto-ayuda { text-align: right; }
+  .pantalla:has(> .lista-carrito),
+  .pantalla:has(> .perfil-cabeza),
+  .pantalla:has(> .lista-pedidos),
+  .pantalla:has(> .monedero) { max-width: 960px; }
+
+  .pantalla--personalizar {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    align-content: start;
+    align-items: start;
+    gap: 24px 36px;
+  }
+  .heroe-producto { position: sticky; top: 114px; grid-row: 1 / 3; height: 460px; border-radius: 24px; }
+  .heroe-producto .foto { width: 300px; height: 300px; }
+  .heroe-producto .foto svg { width: 140px; height: 140px; }
+  .hoja-producto { margin: 0; padding: 0; gap: 16px; border-radius: 0; min-width: 0; }
+  .hoja-producto__titulo h1 { font-size: 2.2rem; }
+  .pantalla--personalizar > .pie-fijo { grid-column: 2; margin: 0; padding: 18px; }
+  .tamano { min-height: 80px; border-radius: 10px; }
+  .pantalla--azul { max-width: 960px; border-radius: 24px; margin-top: 24px; margin-bottom: 24px; }
+  .panel-blanco { margin: 18px 0 0; border-radius: 18px; }
+
+  /* El selector de modalidad se presenta como diálogo, no como hoja de celular. */
+  .velo { align-items: center; padding: 32px; }
+  .hoja { width: 480px; max-height: calc(100dvh - 64px); overflow-y: auto; padding: 28px; border-radius: 20px; animation: aparecer 0.18s ease-out; }
+  .hoja__asa { display: none; }
+  .hoja .boton-principal { align-self: stretch; }
+  .brindis { bottom: 28px; max-width: calc(100% - 48px); white-space: normal; border-radius: 10px; }
+
+  /* Formularios contenidos para evitar campos del ancho de toda la ventana. */
+  .pantalla--acceso { max-width: none; align-items: center; padding: 48px; }
+  .acceso { width: 100%; max-width: 460px; padding: 36px; background: var(--blanco); border: 1px solid var(--linea); border-radius: 24px; box-shadow: var(--sombra); }
+  .acceso .boton-principal { align-self: stretch; }
+  .acceso__nube { top: -130px; right: -80px; width: 440px; height: 440px; }
+}
+
+@media (min-width: 900px) and (max-width: 1100px) {
+  .navegacion--escritorio { padding-right: 24px; padding-left: 24px; gap: 4px; }
+  .navegacion__pestana { padding: 10px 12px; }
+  .mosaico { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pantalla--personalizar { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 24px; }
+  .heroe-producto .foto { width: 240px; height: 240px; }
+}

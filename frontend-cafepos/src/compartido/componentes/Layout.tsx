@@ -61,6 +61,7 @@ export function Layout() {
 
   return (
     <div className={`app ${CON_NAVEGACION.test(pathname) ? 'app--con-navegacion' : ''}`}>
+      <BarraNavegacion escritorio />
       {aviso && (
         <div className="aviso-sesion" role="alert">
           <span>{aviso}</span>

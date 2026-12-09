@@ -131,7 +131,7 @@ export interface ItemCarrito {
 }
 
 /* ---------- pedidos ---------- */
-export type OrderStatus = 'PENDING' | 'IN_PROGRESS' | 'READY' | 'COMPLETED' | 'CANCELLED';
+export type OrderStatus = 'PENDING' | 'IN_PROGRESS' | 'READY' | 'COMPLETED' | 'CANCELLED' | 'REJECTED';
 export type DeliveryMode = 'PICKUP' | 'DELIVERY';
 export type FulfillmentType = 'IMMEDIATE' | 'SCHEDULED';
 
@@ -146,6 +146,7 @@ export interface DetallePedido {
 
 export interface Pedido {
   id: number;
+  arrivedAt?: string | null;
   scheduleTime?: string;
   notes?: string;
   total: number;

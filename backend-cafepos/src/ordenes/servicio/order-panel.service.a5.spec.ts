@@ -475,6 +475,21 @@ describe('OrderPanelService · A5 rechazo', () => {
 /* ---------- llegada del cliente ---------- */
 
 describe('OrderPanelService · A5 aviso de llegada', () => {
+    it('no acepta llegada para entrega a domicilio', async () => {
+        const { service, prisma } = crearServicio();
+        prisma.order.findUnique.mockResolvedValue(pedido({ idClient: 5, deliveryMode: 'DELIVERY' }));
+        await expect(service.arrived(1, cliente(5))).rejects.toBeInstanceOf(ConflictException);
+        expect(prisma.order.update).not.toHaveBeenCalled();
+    });
+
+    it('conserva la primera llegada al reintentar', async () => {
+        const { service, prisma } = crearServicio();
+        const arrivedAt = new Date('2026-12-03T12:00:00Z');
+        prisma.order.findUnique.mockResolvedValue(pedido({ idClient: 5, status: 'READY', arrivedAt }));
+        await expect(service.arrived(1, cliente(5))).resolves.toEqual({ id: 1, arrivedAt: arrivedAt.toISOString() });
+        expect(prisma.order.update).not.toHaveBeenCalled();
+    });
+
     it('solo el dueño puede avisar que llegó', async () => {
         const { service, prisma } = crearServicio();
         prisma.order.findUnique.mockResolvedValue(pedido({ idClient: 5, status: 'READY' }));

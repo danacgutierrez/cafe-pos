@@ -1,0 +1,77 @@
+@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap');
+
+/* ==========================================================================
+   Sistema visual del portal del cliente, tomado del Figma
+   "Storyboard - cliente": app móvil (390 px), fondo mantequilla, títulos en
+   Baloo 2 ExtraBold marino con la palabra clave en rojo mima, texto DM Sans.
+   ========================================================================== */
+:root {
+  --mantequilla: #fcf3da;
+  --mantequilla-oscura: #ede2c2;
+  --azul: #1c3a86;
+  --marino: #0f1f4a;
+  --azul-pastel: #dbe7f9;
+  --azul-borde: #b9cdee;
+  --verde: #5e8f3e;
+  --verde-claro: #cfe3b4;
+  --coral: #f4806a;
+  --coral-claro: #f9c9bc;
+  --arena: #f6e6ad;
+  --gris: #56627f;
+  --gris-claro: #8a93ab;
+  --rojo: #930500;
+  --blanco: #ffffff;
+  --linea: #efe6cc;
+
+  --sombra: 0 2px 10px rgba(15, 31, 74, 0.06);
+  --sombra-alta: 0 16px 40px rgba(15, 31, 74, 0.18);
+  --radio: 20px;
+  --radio-chico: 14px;
+  --ancho-app: 480px;
+
+  font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 16px;
+  color: var(--marino);
+  background: var(--mantequilla-oscura);
+  line-height: 1.45;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+h1, h2, h3 {
+  font-family: 'Baloo 2', 'DM Sans', sans-serif;
+  font-weight: 800;
+  color: var(--marino);
+  line-height: 1.1;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+h1 em, h2 em { font-style: normal; color: var(--rojo); }
+p { margin: 0; }
+a { color: var(--azul); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--azul-borde); outline-offset: 2px; }
+img { max-width: 100%; display: block; }
+
+.sr-solo {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+.texto-suave { color: var(--gris); font-size: 0.9rem; }
+.texto-ayuda { color: var(--gris); font-size: 0.78rem; }
+.texto-centro { text-align: center; }
+.texto-rojo { color: var(--rojo); font-weight: 600; }
+.texto-azul { color: var(--azul); }
+
+.fondo-verde { background: var(--verde-claro); color: var(--verde); }
+.fondo-coral { background: var(--coral-claro); color: #c4553f; }
+.fondo-azul { background: var(--azul-pastel); color: var(--azul); }
+.fondo-arena { background: var(--arena); color: #9a7a1c; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

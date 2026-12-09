@@ -44,6 +44,7 @@ export class Order {
     status!: OrderStatus;
     fulfillmentType!: FulfillmentType;
     createdAt!: Date;
+    arrivedAt?: Date | null;
     
     // Relaciones
     idClient!: number;
