@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router';
+import { Navigate, useNavigate, useLocation } from 'react-router';
+import axios from 'axios';
 import { useSesion } from '../contexto/SesionContext.tsx';
 import { Entrada } from '../../../compartido/componentes/Entrada.tsx';
 import { BotonPrincipal } from '../../../compartido/componentes/BotonPrincipal.tsx';
@@ -12,13 +13,13 @@ interface Errores {
 }
 
 export default function PaginaEntrar() {
-  const { entrar } = useSesion();
+  const { entrar, usuario, estado, reintentar } = useSesion();
   const navegar = useNavigate();
   const ubicacion = useLocation();
 
   const desde = ubicacion.state?.desde;
   const rutaValida = typeof desde?.pathname === 'string'
-    && /^\/(checkout|pedidos(?:\/[^/]+)?|recompensas|perfil)\/?$/.test(desde.pathname);
+    && /^\/(inicio|menu(?:\/[^/]+)?|carrito|checkout|pedidos(?:\/[^/]+)?|seguimiento|historial|recompensas|perfil)\/?$/.test(desde.pathname);
 
   const destino = rutaValida
     ? {
@@ -55,13 +56,17 @@ export default function PaginaEntrar() {
       await entrar(correo.trim(), password);
       navegar(destino, { replace: true });
     } catch (e) {
-      const mensaje = mensajeDeError(e, 'No se pudo iniciar sesión.');
+      const mensaje = axios.isAxiosError(e) && (!e.response || e.response.status >= 500)
+        ? 'No se pudo conectar al servidor. Revisa tu conexión e intenta iniciar sesión nuevamente.'
+        : mensajeDeError(e, 'No se pudo iniciar sesión.');
       if (mensaje.includes('Correo o contraseña')) setErrores({ password: mensaje });
       else setErrorGeneral(mensaje);
     } finally {
       setEnviando(false);
     }
   }
+
+  if (usuario) return <Navigate to={destino} replace />;
 
   return (
     <div className="pantalla pantalla--acceso">
@@ -70,6 +75,12 @@ export default function PaginaEntrar() {
         <img src="/logo.svg" alt="mima" className="acceso__logo" />
         <h1>Inicia <em>sesión</em></h1>
         <p className="acceso__bajada">Continúa para ordenar, ganar monedero y más.</p>
+        {estado === 'verificando' && <p role="status">Validando tu sesión guardada…</p>}
+        {estado === 'sin-conexion' && (
+          <button type="button" className="enlace" onClick={reintentar} disabled={enviando}>
+            Reintentar sesión guardada
+          </button>
+        )}
         {errorGeneral && <p className="aviso aviso--error" role="alert">{errorGeneral}</p>}
 
         <Entrada icono="correo" etiqueta="Correo electrónico" error={errores.correo}>
@@ -113,9 +124,6 @@ export default function PaginaEntrar() {
         <BotonPrincipal type="submit" disabled={enviando}>
           {enviando ? 'Entrando…' : 'Iniciar sesión'}
         </BotonPrincipal>
-        <div className="separador"><span>o</span></div>
-        <Link to="/menu" className="boton boton--borde boton--ancho">Explorar sin cuenta</Link>
-        <p className="acceso__pie">¿Eres nuevo en mima? <Link to="/registro" state={ubicacion.state}>Regístrate</Link></p>
       </form>
     </div>
   );

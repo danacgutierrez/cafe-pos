@@ -16,6 +16,17 @@ no necesita importar archivos fuera de `movil-cafepos`.
 - Los adaptadores de API y tipos reutilizan `src/compartido/api/`.
 - El contexto del portal usa la validación móvil mediante `/auth/yo`, sin confiar
   en la identidad almacenada ni aceptar cuentas de personal.
+- La única pantalla pública es `/entrar`: inicio, menú, carrito, pedidos,
+  recompensas, perfil y cualquier otra ruta requieren una sesión validada.
+  La app móvil no ofrece acceso de invitado ni registro.
+- El login se muestra sin comprobar primero la disponibilidad del backend.
+  Si el servicio falla al iniciar sesión, conserva el formulario y muestra
+  un aviso de conexión para volver a intentar. Una sesión guardada no validada
+  tampoco permite entrar: se muestra el login y se puede reintentar su validación.
+- Las peticiones tienen un límite independiente de 8 segundos, también en Android:
+  el puente `CapacitorHttp` no transmite el `timeout` de XMLHttpRequest.
+  Al agotarse el plazo se muestra el aviso de conexión y se permite reintentar;
+  una respuesta tardía no cambia el resultado a éxito.
 - Conserva CapacitorHttp y los avisos READY; añade entrega confirmada (COMPLETED).
 - Seguimiento e Historial tienen acceso directo en la barra inferior. Comparten
   una única consulta de pedidos propios cada 15 segundos, con actualización manual.
@@ -38,6 +49,21 @@ se comprobaron en navegador con API simulada. El backend local no admite actualm
 el origen `http://localhost:5175` por CORS; para probar con el servicio real desde
 ese puerto, incluir ese origen en `CORS_ORIGINS` al iniciar el backend.
 Queda pendiente generar e instalar el APK y probarlo en un teléfono.
+
+### Comprobación del acceso sin servicio
+
+1. Sin token guardado y con el backend apagado, abrir la app: debe aparecer
+   el login, sin barra de navegación ni comprobación previa del servicio.
+2. Intentar iniciar sesión: debe aparecer un error de conexión, conservarse
+   los campos y habilitarse nuevamente el botón. No debe confundirse con
+   credenciales incorrectas ni desaparecer el formulario.
+3. Abrir directamente inicio, menú, personalización, carrito, checkout,
+   registro, pedidos, seguimiento, historial, recompensas, perfil y una ruta
+   desconocida: todas deben redirigir a `/entrar` sin mostrar contenido privado.
+4. Reabrir con un token guardado y el servicio apagado: el login debe permanecer
+   visible mientras se valida la sesión y al fallar, con opción de reintentar.
+5. Encender el backend e iniciar sesión: debe abrirse la ruta protegida
+   solicitada (o inicio). Cerrar sesión y volver atrás no debe permitir acceder.
 
 ## Pedidos y seguimiento
 

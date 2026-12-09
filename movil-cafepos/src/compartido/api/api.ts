@@ -2,6 +2,7 @@
 // Aquí se configuran la URL, el token, el sobre { data, meta } y los 401.
 // Ninguna otra capa importa axios ni conoce la forma de la respuesta.
 import axios from 'axios';
+import { conLimiteDeEspera } from './limiteDeEspera.ts';
 
 // La dirección se configura mediante VITE_API_URL.
 // El valor alternativo localhost se utiliza para desarrollo web.
@@ -16,6 +17,9 @@ export const api = axios.create({
   baseURL: URL_API,
   timeout: 8000,
 });
+
+// El puente nativo puede ignorar timeout; no dejar la interfaz esperando sin fin.
+api.defaults.adapter = conLimiteDeEspera(axios.getAdapter(api.defaults.adapter));
 
 // Formato uniforme del avance 2. El tipo se declara una sola vez aquí.
 export interface Sobre<T> {

@@ -9,6 +9,8 @@ import type { PayloadJwt, DatosPerfil, ActualizarPerfilDto } from '../../../comp
 
 interface ValorSesion {
   usuario: PayloadJwt | null;
+  estado: ReturnType<typeof useSesionMovil>['estado'];
+  reintentar: () => void;
   perfil: DatosPerfil | null;
   cargandoPerfil: boolean;
   entrar: (correo: string, password: string) => Promise<void>;
@@ -77,20 +79,8 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
     navegar('/entrar', { replace: true });
   }
 
-  if (sesion.estado === 'verificando' || sesion.estado === 'sin-conexion') {
-    return <div className="app">
-      <section className="pantalla pantalla--centrada" aria-live="polite">
-        <h1>{sesion.estado === 'verificando' ? 'Validando tu sesión' : 'No pudimos validar tu sesión'}</h1>
-        <p>{sesion.estado === 'verificando' ? 'Estamos comprobando tu acceso con la cafetería.' : sesion.aviso}</p>
-        {sesion.estado === 'sin-conexion' && <>
-          <button className="boton-principal" onClick={sesion.reintentar}>Reintentar</button>
-          <button className="enlace" onClick={salir}>Usar otra cuenta</button>
-        </>}
-      </section>
-    </div>;
-  }
-
   return <SesionContext value={{
+    estado: sesion.estado, reintentar: sesion.reintentar,
     usuario: sesion.usuario, perfil, cargandoPerfil, entrar, registrar, actualizarPerfil, salir,
     aviso: sesion.aviso && sesion.aviso !== avisoDescartado ? sesion.aviso : null,
     descartarAviso: () => setAvisoDescartado(sesion.aviso),

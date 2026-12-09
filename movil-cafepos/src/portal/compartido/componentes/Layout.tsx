@@ -16,14 +16,13 @@ import { ProveedorSeguimiento, SeguimientoNativo } from '../../SeguimientoNativo
 const CON_NAVEGACION = /^\/(inicio|menu|recompensas|perfil|pedidos(?:\/\d+)?|seguimiento|historial)\/?$/;
 
 export function Layout() {
-  const { aviso, descartarAviso } = useSesion();
+  const { usuario, aviso, descartarAviso } = useSesion();
   const { pathname } = useLocation();
   const [verificando, setVerificando] = useState(true);
   const [backendCaido, setBackendCaido] = useState(false);
 
-  // Toda pantalla depende del servicio, incluso el carrito (guarda localmente
-  // pero necesita el backend para pagar). Se comprueba al entrar y al cambiar
-  // de ruta, y también reaccionamos a los fallos de red de cualquier petición.
+  // Sólo el contenido autenticado depende de esta comprobación.
+  // El acceso debe permanecer visible, incluso si falla una petición de login.
   const verificarBackend = useCallback(async () => {
     setVerificando(true);
     try {
@@ -39,10 +38,11 @@ export function Layout() {
   }, []);
 
   useEffect(() => {
+    if (!usuario) return;
     // Cada ruta comprueba la disponibilidad antes de montar su contenido.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void verificarBackend();
-  }, [pathname, verificarBackend]);
+  }, [pathname, usuario, verificarBackend]);
 
   useEffect(() => {
     const caer = () => setBackendCaido(true);
@@ -73,9 +73,9 @@ export function Layout() {
       )}
       <main className="app__contenido">
         <SeguimientoNativo />
-        {verificando ? (
+        {usuario && verificando ? (
           <Cargando />
-        ) : backendCaido ? (
+        ) : usuario && backendCaido ? (
           <MensajeError
             mensaje="No se pudo conectar con el backend. Revisa que el servicio esté encendido."
             onReintentar={() => void reintentar()}
@@ -86,7 +86,7 @@ export function Layout() {
           </Suspense>
         )}
       </main>
-      {CON_NAVEGACION.test(pathname) && <BarraNavegacion />}
+      {usuario && CON_NAVEGACION.test(pathname) && <BarraNavegacion />}
     </div>
     </ProveedorSeguimiento>
   );
