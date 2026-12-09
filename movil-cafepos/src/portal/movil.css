@@ -43,6 +43,15 @@
   border-radius: var(--radio-chico);
   padding: 12px;
   background: var(--azul-pastel);
+  color: var(--marino);
   text-align: center;
   text-decoration: none;
+}
+.avisos-moviles .boton:disabled {
+  opacity: 1;
+  cursor: wait;
+}
+.avisos-moviles .boton:focus-visible {
+  outline: 3px solid var(--azul);
+  outline-offset: 3px;
 }
