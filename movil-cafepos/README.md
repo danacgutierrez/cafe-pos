@@ -49,7 +49,8 @@ automatizadas aprobadas y recursos web sincronizados con Android. Inicio y acces
 se comprobaron en navegador con API simulada. El backend local no admite actualmente
 el origen `http://localhost:5175` por CORS; para probar con el servicio real desde
 ese puerto, incluir ese origen en `CORS_ORIGINS` al iniciar el backend.
-Queda pendiente generar e instalar el APK y probarlo en un teléfono.
+El APK se generó, instaló y probó en un teléfono Android real.
+Las evidencias están en [evidencias-avance-05](../evidencias-avance-05/).
 
 ### Comprobación del acceso sin servicio
 
@@ -79,7 +80,7 @@ deduplicación persistente por servicio/cuenta/pedido y consultas cada 15 segund
 con la app activa, incluso en Perfil. Si se niega el permiso, falta la capacidad
 o falla, se muestra un aviso y se conserva Actualizar como alternativa.
 No se promete push con la app cerrada.
-Justificación, límites y pruebas físicas pendientes:
+Justificación, límites y guía de pruebas:
 [docs/notificaciones.md](docs/notificaciones.md).
 
 ## Tecnologías
@@ -94,13 +95,157 @@ Justificación, límites y pruebas físicas pendientes:
 
 ## Requisitos
 
-- Node.js 24 LTS y npm.
+- Node.js 24.15.0 o posterior de la rama 24 LTS y npm.
 - Java JDK 21.
 - Android Studio y Android SDK.
 - Android SDK API 37.
-- Dispositivo Android o emulador.
+- Dispositivo con Android 8.0 (API 26) o posterior, o emulador compatible.
 - Backend Café POS disponible.
 - MySQL 8 en ejecución.
+
+MySQL se ejecuta en la computadora del backend, no en el teléfono. Se necesita
+acceso a Internet para instalar dependencias y para la primera compilación.
+No es necesario instalar Gradle globalmente ni ejecutar `npx cap add android`:
+el proyecto Android y su Gradle Wrapper ya están en el repositorio.
+
+## Guía de primera ejecución (Windows / PowerShell)
+
+Seguir este orden antes de los comandos de generación e instalación de abajo.
+
+### 1. Obtener el código e instalar dependencias
+
+Si todavía no tienes el repositorio:
+
+```powershell
+git clone https://github.com/danacgutierrez/cafe-pos.git
+cd cafe-pos
+git switch feat-movil
+```
+
+Si ya lo tienes, usar la copia existente en la rama `feat-movil`; no repetir
+el clon. Desde la raíz `cafe-pos`:
+
+```powershell
+cd movil-cafepos
+npm ci
+```
+
+### 2. Preparar Java y Android SDK
+
+En Android Studio > **SDK Manager**, instalar **Android SDK Platform 37**.
+En **SDK Tools**, instalar **Android SDK Build-Tools** y
+**Android SDK Platform-Tools** (incluye `adb`), y aceptar las licencias.
+Para usar un emulador, instalar también Android Emulator y crear un dispositivo
+en **Device Manager** con una imagen de sistema compatible.
+
+En la terminal de compilación, ajustar estas rutas a la instalación real:
+
+```powershell
+# Sustituir por la carpeta real del JDK 21, no por su subcarpeta bin.
+$env:JAVA_HOME = "C:\ruta\a\jdk-21"
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+
+node --version
+npm --version
+java -version
+& "$env:JAVA_HOME\bin\java.exe" -version
+Test-Path "$env:ANDROID_HOME\platforms\android-37\android.jar"
+& "$env:ANDROID_HOME\platform-tools\adb.exe" version
+```
+
+Ambas comprobaciones de Java deben mostrar 21 y `Test-Path` debe devolver `True`.
+Si el SDK está en otra ubicación, usar la ruta indicada en SDK Manager.
+Estas variables duran solo en esa terminal; repetirlas si se abre otra o
+configurarlas como variables de entorno del usuario.
+
+### 3. Preparar el servicio y configurar la URL
+
+En una **terminal separada**, seguir el
+[README del backend](../backend-cafepos/README.md): instalar dependencias,
+crear `.env` con `DATABASE_URL` y `JWT_SECRET`, iniciar MySQL, generar Prisma
+y aplicar las migraciones. El seed es opcional y **borra datos existentes**:
+usarlo únicamente para inicializar una base de demostración descartable.
+Después seguir la sección **Iniciar el backend** de esta guía y dejarlo activo.
+
+Copiar `.env.example` a `.env.local` (comando en **Configuración del backend**)
+y ajustar `VITE_API_URL` según la sección
+**Configuración del backend**: IP local de la computadora para un teléfono,
+`10.0.2.2` para el emulador estándar, o `localhost` para desarrollo web.
+No sobrescribir una configuración existente sin revisarla.
+
+Comprobar `http://localhost:3000/docs` en la computadora y
+`http://IP_DE_LA_COMPUTADORA:3000/docs` desde el navegador del teléfono.
+Si el teléfono no puede abrirlo, revisar misma red Wi-Fi, IP, VPN,
+aislamiento de clientes del router y firewall. Permitir el puerto TCP 3000
+solo en la red privada de desarrollo; no desactivar el firewall completo.
+
+No hace falta ejecutar el portal ni el panel para abrir la app. El panel sí
+se necesita para probar cambios de estado y la entrega de pedidos.
+
+### 4. Preparar el dispositivo
+
+Para un teléfono físico:
+
+1. Activar Opciones de desarrollador tocando siete veces **Número de
+   compilación** en Ajustes > Acerca del teléfono > Información de software
+   (los nombres varían según el fabricante).
+2. Activar **Depuración USB**, conectar un cable con transferencia de datos
+   y desbloquear el teléfono.
+3. Aceptar en el teléfono la autorización de depuración de la computadora.
+   Si Windows no lo reconoce, instalar el controlador USB del fabricante.
+
+Para un emulador, iniciarlo desde Android Studio > Device Manager y esperar
+a que termine de arrancar.
+
+### 5. Compilar, instalar y abrir
+
+Seguir las secciones **Generar el APK de desarrollo** e **Instalar el APK**.
+El APK de depuración se firma automáticamente con la llave local de desarrollo;
+no hace falta crear ni publicar una llave de producción.
+
+Los comandos de instalación se ejecutan desde **`movil-cafepos`**, no desde
+`movil-cafepos/android`. `adb devices -l` debe mostrar el dispositivo como
+`device`, no `unauthorized` ni `offline`. Si hay varios dispositivos, usar
+el identificador de esa lista:
+
+```powershell
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb -s "IDENTIFICADOR_DEL_DISPOSITIVO" install -r "android\app\build\outputs\apk\debug\app-debug.apk"
+& $adb -s "IDENTIFICADOR_DEL_DISPOSITIVO" shell am start -n "mx.itson.cafepos/.MainActivity"
+```
+
+Si el SDK está en otra ubicación, ajustar también `$adb`.
+También se puede abrir **Cafe POS Movil** desde su ícono.
+Una vez instalada no necesita Vite ni el cable USB para funcionar, pero sí
+acceso por red al backend.
+
+Como alternativa, después de `npm run build` y `npx cap sync android`,
+ejecutar `npx cap open android` desde `movil-cafepos`. En Android Studio,
+esperar la sincronización de Gradle, seleccionar el dispositivo y pulsar
+**Run**. Configurar el Gradle JDK de Android Studio con el JDK 21.
+
+### 6. Comprobar el flujo móvil
+
+1. Con MySQL y el backend encendidos, entrar con una cuenta **cliente**
+   existente. La app no ofrece registro ni admite staff/admin. Las cuentas
+   del seed de demostración están documentadas en el README del backend.
+2. Crear un pedido para recoger desde Ordenar o desde el portal con esa cuenta.
+3. En Seguimiento, tocar **Activar / comprobar avisos** y conceder el permiso
+   si Android lo solicita.
+4. En el panel, aceptar el pedido y marcarlo como listo. Mantener la app
+   activa: consulta cada 15 segundos. Tocar el aviso para abrir el detalle.
+5. Tocar **Ya llegué**, comprobar la llegada en el panel, entregar el pedido
+   y revisar el aviso de entrega y su paso a Historial.
+6. Denegar el permiso desde Ajustes de Android y volver a comprobar los avisos:
+   debe aparecer una explicación y la alternativa **Actualizar pedidos**.
+   Con el backend apagado debe mostrar un error y permitir reintentar,
+   sin cerrarse.
+
+No son notificaciones push: no se detectan cambios con la app cerrada o
+en segundo plano. En arranques posteriores basta con iniciar MySQL y el
+backend y abrir la app instalada. Si cambia el código o `VITE_API_URL`,
+repetir compilación, sincronización y generación/instalación del APK.
 
 ## Instalación
 
@@ -116,7 +261,21 @@ npm ci
 La aplicación utiliza la variable VITE_API_URL para establecer
 la dirección del servicio.
 
-Crear un archivo .env.local dentro de movil-cafepos.
+Desde `movil-cafepos`, copiar la plantilla, solo si todavía no existe `.env.local`:
+
+```powershell
+Copy-Item .env.example .env.local
+```
+
+No hace falta renombrar ni eliminar `.env.example`: se conserva como plantilla.
+Vite también admite `.env`, pero esta guía usa `.env.local` para la configuración
+local. Si existen ambos, `.env.local` tiene prioridad. El archivo `.env.example`
+por sí solo no se carga.
+
+La plantilla contiene `VITE_API_URL=http://localhost:3000`, válida para ejecutar
+la interfaz en el navegador de la computadora. **Antes de generar el APK**,
+editar `.env.local` y cambiar esa URL por `http://10.0.2.2:3000` para el emulador
+o por la IP de la computadora para el teléfono físico, como se muestra abajo.
 
 ### Desarrollo web
 
@@ -163,7 +322,7 @@ Si ya responde, reutilizarlo; no iniciar una segunda instancia.
 
 ```powershell
 $env:PORT = "3000"
-$env:CORS_ORIGINS = "http://localhost:5173,http://localhost:5174,https://localhost,http://localhost"
+$env:CORS_ORIGINS = "http://localhost:5173,http://localhost:5174,http://localhost:5175,https://localhost,http://localhost"
 npm run start:dev
 ```
 
@@ -178,6 +337,10 @@ Desde movil-cafepos:
 ```powershell
 npm run dev
 ```
+
+Abrir la URL que imprima Vite. Si usa otro puerto, agregar ese origen exacto
+a `CORS_ORIGINS` y reiniciar el backend. El navegador permite revisar la
+interfaz, pero las notificaciones nativas se prueban con el APK en Android.
 
 ## Generar el APK de desarrollo
 
@@ -276,9 +439,11 @@ Las pruebas automatizadas usan adaptadores Axios simulados, sin conectarse a MyS
 Cubren validación, rol de cliente, rutas, contrato del login/perfil, token, HTTP 401, errores de red y cancelación de solicitudes.
 
 Comprobación de interfaz realizada en navegador **con API simulada**: credenciales incorrectas, acceso correcto, navegación, consulta/edición del perfil, cierre de sesión y retorno al login al recibir un 401 protegido.
-Esto no sustituye la prueba integral con el backend real ni las evidencias de teléfono físico.
+Además de las comprobaciones con API simulada, se realizaron pruebas en un
+teléfono Android real. Las evidencias están en
+[evidencias-avance-05](../evidencias-avance-05/).
 
-### Lista de aceptación en el teléfono (pendiente)
+### Lista de comprobación en el teléfono
 
 1. Configurar una URL accesible desde el teléfono, compilar, sincronizar e instalar el APK.
 2. Entrar con una cuenta cliente existente; comprobar errores con contraseña incorrecta y backend apagado.
@@ -354,23 +519,31 @@ npx cap sync android
 
 Después generar e instalar nuevamente el APK.
 
+### Java o SDK no encontrados
+
+Si aparece `SDK location not found`, revisar `ANDROID_HOME` o configurar el
+SDK abriendo el proyecto en Android Studio. No publicar `local.properties`.
+Desde `movil-cafepos/android`, ejecutar `.\gradlew.bat --version` para comprobar
+el JDK que usa Gradle; corregir `JAVA_HOME` o el Gradle JDK si no es 21.
+
+### El APK no actualiza la instalación anterior
+
+Si aparece `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, la instalación anterior tiene
+otra firma. Usar la misma llave con la que se generó o, solo si se puede perder
+la sesión y los datos locales, desinstalar manualmente la app anterior y volver
+a instalar. Normalmente `adb install -r` actualiza conservando los datos.
+
 ## Estado del desarrollo
 
-La infraestructura móvil, comunicación con el backend y
-autenticación han sido verificadas mediante pantallas temporales
-de diagnóstico.
+La aplicación incluye acceso de clientes, perfil, navegación, seguimiento,
+historial y notificaciones locales.
 
-El módulo de login, logout, perfil editable y navegación está implementado.
-Sus pruebas automatizadas y de interfaz con API simulada no acreditan todavía
-la integración en un teléfono físico. Seguimiento, historial y notificaciones
-locales están integrados en código; falta comprobar el flujo nativo en teléfono real.
+El APK se generó, instaló y probó en un teléfono Android real, según las
+pruebas realizadas por el equipo. Las evidencias están disponibles en la
+carpeta [evidencias-avance-05](../evidencias-avance-05/).
 
-Pendientes:
-
-- Pruebas en un dispositivo físico.
-- Verificación integral del módulo de acceso/perfil con el servicio real en Android.
-- Validación integral de pedidos, historial y notificaciones nativas en teléfono real.
-- Generación del APK final.
+La lista de comprobación anterior se conserva como guía para repetir las
+pruebas después de futuros cambios.
 
 ## Proyecto
 
