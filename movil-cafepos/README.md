@@ -168,7 +168,7 @@ y aplicar las migraciones. El seed es opcional y **borra datos existentes**:
 usarlo únicamente para inicializar una base de demostración descartable.
 Después seguir la sección **Iniciar el backend** de esta guía y dejarlo activo.
 
-Copiar `.env.example` a `.env.local` (comando en **Configuración del backend**)
+Copiar `.env.example` a `.env` (comando en **Configuración del backend**)
 y ajustar `VITE_API_URL` según la sección
 **Configuración del backend**: IP local de la computadora para un teléfono,
 `10.0.2.2` para el emulador estándar, o `localhost` para desarrollo web.
@@ -261,20 +261,21 @@ npm ci
 La aplicación utiliza la variable VITE_API_URL para establecer
 la dirección del servicio.
 
-Desde `movil-cafepos`, copiar la plantilla, solo si todavía no existe `.env.local`:
+Desde `movil-cafepos`, copiar la plantilla, solo si todavía no existe `.env`:
 
 ```powershell
-Copy-Item .env.example .env.local
+Copy-Item .env.example .env
 ```
 
 No hace falta renombrar ni eliminar `.env.example`: se conserva como plantilla.
-Vite también admite `.env`, pero esta guía usa `.env.local` para la configuración
-local. Si existen ambos, `.env.local` tiene prioridad. El archivo `.env.example`
+Esta guía usa `.env` para la configuración local. Vite también admite
+`.env.local`, que tiene prioridad si existen ambos: comprobar que no haya una
+URL anterior en ese archivo que sustituya la de `.env`. El archivo `.env.example`
 por sí solo no se carga.
 
 La plantilla contiene `VITE_API_URL=http://localhost:3000`, válida para ejecutar
 la interfaz en el navegador de la computadora. **Antes de generar el APK**,
-editar `.env.local` y cambiar esa URL por `http://10.0.2.2:3000` para el emulador
+editar `.env` y cambiar esa URL por `http://10.0.2.2:3000` para el emulador
 o por la IP de la computadora para el teléfono físico, como se muestra abajo.
 
 ### Desarrollo web
@@ -482,7 +483,7 @@ Pruebas realizadas durante el desarrollo:
 ## Seguridad
 
 - No almacenar contraseñas ni secretos en el repositorio.
-- No incluir archivos .env.local.
+- No incluir archivos `.env` ni `.env.local` en el repositorio.
 - VITE_API_URL es una configuración pública, no un secreto.
 - El tráfico HTTP sin cifrado se permite únicamente en la
   configuración Android de depuración.
