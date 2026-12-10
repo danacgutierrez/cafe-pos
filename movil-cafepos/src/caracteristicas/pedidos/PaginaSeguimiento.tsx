@@ -30,7 +30,7 @@ export function PaginaSeguimiento({ pedido, catalogo, productos, enviando, desha
         <ol className="pasos" aria-label="Avance del pedido">
           {PASOS.map((paso, i) => (
             <li key={paso.status} className={i <= indice ? 'paso-hecho' : ''} aria-current={i === indice ? 'step' : undefined}>
-              <Icono nombre={i < indice ? 'palomita' : paso.icono} />
+              <Icono nombre={i < indice || (i === indice && paso.status === 'COMPLETED') ? 'palomita' : paso.icono} />
               <span>{paso.texto}</span>
             </li>
           ))}

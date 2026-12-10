@@ -27,7 +27,8 @@ no necesita importar archivos fuera de `movil-cafepos`.
   el puente `CapacitorHttp` no transmite el `timeout` de XMLHttpRequest.
   Al agotarse el plazo se muestra el aviso de conexión y se permite reintentar;
   una respuesta tardía no cambia el resultado a éxito.
-- Conserva CapacitorHttp y los avisos READY; añade entrega confirmada (COMPLETED).
+- Conserva CapacitorHttp y los avisos READY; también notifica aceptación y
+  preparación (IN_PROGRESS) y entrega confirmada (COMPLETED).
 - Seguimiento e Historial tienen acceso directo en la barra inferior. Comparten
   una única consulta de pedidos propios cada 15 segundos, con actualización manual.
 - El detalle reutiliza el seguimiento móvil anterior: productos, personalización,

@@ -3,11 +3,11 @@ import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { URL_API } from '../../compartido/api/api.ts';
 import type { Pedido } from '../../compartido/api/tipos.ts';
-import { comprobarAvisos, crearDetectorReady, crearDetectorEntregas, notificarListo, notificarEntrega, type EstadoAvisos } from './servicio.ts';
+import { comprobarAvisos, crearDetectorPreparacion, crearDetectorReady, crearDetectorEntregas, notificarPreparacion, notificarListo, notificarEntrega, type EstadoAvisos } from './servicio.ts';
 
 const mensajes: Record<EstadoAvisos, string> = {
   disponible: 'Avisos locales habilitados. Consultamos cambios cada 15 segundos mientras la app está activa.',
-  pendiente: 'Activa los avisos de pedido listo y entrega confirmada.',
+  pendiente: 'Activa los avisos de pedido aceptado y en preparación, listo y entrega confirmada.',
   denegado: 'Permiso de notificaciones denegado. Puedes habilitarlo en Ajustes de Android.',
   'no-disponible': 'Las notificaciones nativas no están disponibles en este dispositivo o navegador.',
   error: 'No pudimos comprobar o emitir el aviso nativo. El seguimiento sigue disponible.',
@@ -18,10 +18,15 @@ export function AvisosPedidos({ lista, idClient, pedidosCargados = true, onAbrir
   const [ocupado, setOcupado] = useState(false);
   const vigente = useRef(false);
   const detector = useRef<ReturnType<typeof crearDetectorReady> | null>(null);
+  const preparacion = useRef<ReturnType<typeof crearDetectorPreparacion> | null>(null);
   const entregas = useRef<ReturnType<typeof crearDetectorEntregas> | null>(null);
   useEffect(() => {
     vigente.current = true;
     // Incluye servicio y cliente; no almacena JWT ni detalles de pedidos.
+    preparacion.current = crearDetectorPreparacion(`cafepos:preparacion:${encodeURIComponent(URL_API)}:${idClient}`, {
+      getItem: (clave) => localStorage.getItem(clave),
+      setItem: (clave, valor) => localStorage.setItem(clave, valor),
+    }, notificarPreparacion);
     detector.current = crearDetectorReady(`cafepos:ready:${encodeURIComponent(URL_API)}:${idClient}`, {
       getItem: (clave) => localStorage.getItem(clave),
       setItem: (clave, valor) => localStorage.setItem(clave, valor),
@@ -38,6 +43,7 @@ export function AvisosPedidos({ lista, idClient, pedidosCargados = true, onAbrir
     if (!pedidosCargados || estado !== 'disponible' || document.hidden) return;
     let activo = true;
     void Promise.all([
+      preparacion.current?.(lista, idClient, () => activo && vigente.current),
       detector.current?.(lista, idClient, () => activo && vigente.current),
       entregas.current?.(lista, idClient, () => activo && vigente.current),
     ]).catch(() => {
@@ -75,7 +81,8 @@ export function AvisosPedidos({ lista, idClient, pedidosCargados = true, onAbrir
     <h2>Notificaciones de pedidos y entrega</h2>
     <p role={estado === 'error' || estado === 'denegado' ? 'alert' : 'status'}>{mensajes[estado]}</p>
     {estado !== 'disponible' && <p>Puedes consultar el estado en Seguimiento o Historial y pulsar Actualizar pedidos, sin activar notificaciones.</p>}
-    <p className="nota">Te avisamos al estar listo y cuando la cafetería confirme la entrega.
+    <p className="nota">Te avisamos cuando la cafetería acepte tu pedido y comience a prepararlo,
+      cuando esté listo y cuando confirme la entrega.
       No repetimos avisos de entregas anteriores al abrir la app.
       No son avisos push: no se detectan cambios con la app cerrada o en segundo plano.</p>
     {estado !== 'disponible' && estado !== 'no-disponible' &&

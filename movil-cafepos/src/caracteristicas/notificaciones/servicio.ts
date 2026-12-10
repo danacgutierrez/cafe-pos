@@ -23,6 +23,16 @@ export async function comprobarAvisos(solicitar = false, capacidad = capacidadNa
   }
 }
 
+export async function notificarPreparacion(pedido: Pedido) {
+  if (await comprobarAvisos() !== 'disponible') throw new Error('Notificaciones no autorizadas o no disponibles');
+  await LocalNotifications.schedule({ notifications: [{
+    id: pedido.id,
+    title: `Pedido #${pedido.id} aceptado`,
+    body: 'La cafetería aceptó tu pedido y ya lo está preparando. Puedes consultar el seguimiento.',
+    extra: { pedidoId: pedido.id, idClient: pedido.idClient, servicio: URL_API },
+  }] });
+}
+
 export async function notificarListo(pedido: Pedido) {
   if (await comprobarAvisos() !== 'disponible') throw new Error('Notificaciones no autorizadas o no disponibles');
   // Sin alarmas exactas: aviso inmediato al detectar READY en primer plano.
@@ -73,11 +83,28 @@ export function crearDetectorReady(
   guardar: Pick<Storage, 'getItem' | 'setItem'>,
   notificar: (pedido: Pedido) => Promise<void>,
 ) {
+  return crearDetectorActivo(clave, guardar, notificar, 'READY');
+}
+
+export function crearDetectorPreparacion(
+  clave: string,
+  guardar: Pick<Storage, 'getItem' | 'setItem'>,
+  notificar: (pedido: Pedido) => Promise<void>,
+) {
+  return crearDetectorActivo(clave, guardar, notificar, 'IN_PROGRESS');
+}
+
+function crearDetectorActivo(
+  clave: string,
+  guardar: Pick<Storage, 'getItem' | 'setItem'>,
+  notificar: (pedido: Pedido) => Promise<void>,
+  estado: 'READY' | 'IN_PROGRESS',
+) {
   const enCurso = new Set<number>();
   return async (pedidos: Pedido[], idClient: number, vigente = () => true) => {
     for (const pedido of pedidos) {
       if (!vigente()) return;
-      if (pedido.idClient !== idClient || pedido.status !== 'READY' || enCurso.has(pedido.id)) continue;
+      if (pedido.idClient !== idClient || pedido.status !== estado || enCurso.has(pedido.id)) continue;
       const marca = `${clave}:${pedido.id}`;
       if (guardar.getItem(marca)) continue;
       enCurso.add(pedido.id);

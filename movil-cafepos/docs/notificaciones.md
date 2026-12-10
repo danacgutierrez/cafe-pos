@@ -3,7 +3,8 @@
 ## Aporte y alcance
 
 Para clientes que esperan su pedido, un aviso local de Android indica que el
-panel lo marcó `READY`, sin mantener la mirada en la pantalla. Se reutiliza
+panel lo aceptó y pasó a `IN_PROGRESS`, lo marcó `READY` o confirmó su entrega
+(`COMPLETED`), sin mantener la mirada en la pantalla. Se reutiliza
 `GET /orders/mine` del mismo backend, el JWT y el filtro de propiedad del móvil.
 No se utiliza `/notifications`, reservado al personal. No hay servicio ni base
 de datos nuevos, push ni detección con la app cerrada.
@@ -22,6 +23,13 @@ conserva la última lectura como datos potencialmente desactualizados.
   en AndroidManifest. Solicitud únicamente al pulsar “Activar / comprobar
   avisos”; no al iniciar sesión ni en cada consulta.
 - No se requieren alarmas exactas: se emite inmediatamente al detectar READY.
+- La aceptación y el comienzo de preparación son un único cambio del servicio:
+  `IN_PROGRESS`. Se notifica “Pedido #… aceptado” y se indica que ya se está
+  preparando. También avisa si la primera lectura encuentra un pedido propio
+  en preparación, pero no inventa este aviso si el pedido ya está listo o entregado.
+  Su reserva persistente (`cafepos:preparacion:URL:cliente:pedido`) es independiente
+  de READY y COMPLETED; todos abren el detalle protegido al pulsarlos. Cada nuevo
+  estado actualiza el aviso Android del mismo pedido, sin perder su deduplicación.
 - El bloque de avisos aparece también en Perfil: permiso pendiente, denegado,
   capacidad ausente (incluido navegador), error o disponible. El rechazo indica
   habilitar desde Ajustes de Android. Un botón permite volver a comprobarlo.

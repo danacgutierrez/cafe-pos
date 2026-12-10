@@ -1,12 +1,80 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { comprobarAvisos, crearDetectorReady, crearDetectorEntregas } from '../src/caracteristicas/notificaciones/servicio.ts';
+import { comprobarAvisos, crearDetectorPreparacion, crearDetectorReady, crearDetectorEntregas } from '../src/caracteristicas/notificaciones/servicio.ts';
 
 const pedido = { id: 42, idClient: 5, status: 'READY', deliveryMode: 'PICKUP' };
 function memoria() {
   const datos = new Map();
   return { getItem: (k) => datos.get(k) ?? null, setItem: (k, v) => datos.set(k, v) };
 }
+
+test('preparación: avisa solo del IN_PROGRESS propio, una vez incluso tras remontar', async () => {
+  const almacen = memoria();
+  const emitidos = [];
+  const emitir = async (p) => { emitidos.push(p.id); };
+  const detectar = crearDetectorPreparacion('preparacion:5', almacen, emitir);
+  await detectar(['PENDING', 'READY', 'COMPLETED', 'CANCELLED', 'REJECTED'].map((status, id) => ({ ...pedido, id, status })), 5);
+  await detectar([{ ...pedido, status: 'IN_PROGRESS', idClient: 6 }], 5);
+  assert.deepEqual(emitidos, []);
+  const preparando = { ...pedido, status: 'IN_PROGRESS' };
+  await detectar([preparando, preparando], 5);
+  await detectar([preparando], 5);
+  await crearDetectorPreparacion('preparacion:5', almacen, emitir)([preparando], 5);
+  assert.deepEqual(emitidos, [42]);
+});
+
+test('preparación: detecta aceptación posterior a pendiente sin duplicar consultas concurrentes', async () => {
+  const almacen = memoria();
+  const emitidos = [];
+  const emitir = async (p) => { emitidos.push(p.id); };
+  const detectar = crearDetectorPreparacion('preparacion:5', almacen, emitir);
+  await detectar([{ ...pedido, status: 'PENDING' }], 5);
+  const preparando = { ...pedido, status: 'IN_PROGRESS' };
+  await Promise.all([
+    detectar([preparando], 5),
+    detectar([preparando], 5),
+    crearDetectorPreparacion('preparacion:5', almacen, emitir)([preparando], 5),
+  ]);
+  assert.deepEqual(emitidos, [42]);
+});
+
+test('preparación, listo y entrega tienen reservas independientes para el mismo pedido', async () => {
+  const almacen = memoria();
+  const emitidos = [];
+  const preparacion = crearDetectorPreparacion('preparacion:5', almacen, async () => { emitidos.push('IN_PROGRESS'); });
+  const listo = crearDetectorReady('listo:5', almacen, async () => { emitidos.push('READY'); });
+  const entrega = crearDetectorEntregas('entrega:5', almacen, async () => { emitidos.push('COMPLETED'); });
+  await entrega([{ ...pedido, status: 'PENDING' }], 5);
+  await preparacion([{ ...pedido, status: 'IN_PROGRESS' }], 5);
+  await listo([pedido], 5);
+  await entrega([{ ...pedido, status: 'COMPLETED' }], 5);
+  assert.deepEqual(emitidos, ['IN_PROGRESS', 'READY', 'COMPLETED']);
+});
+
+test('preparación: aísla servicio y cuenta y respeta la sesión abandonada', async () => {
+  const almacen = memoria();
+  let total = 0;
+  const emitir = async () => { total++; };
+  const preparando = { ...pedido, status: 'IN_PROGRESS' };
+  for (const [clave, idClient] of [['api1:5', 5], ['api2:5', 5], ['api1:6', 6]]) {
+    await crearDetectorPreparacion(clave, almacen, emitir)([{ ...preparando, idClient }], idClient);
+  }
+  await crearDetectorPreparacion('otra:5', almacen, emitir)([preparando], 5, () => false);
+  assert.equal(total, 3);
+});
+
+test('preparación: los fallos se propagan sin reemitir y no avisa sin almacenamiento', async () => {
+  let total = 0;
+  const preparando = { ...pedido, status: 'IN_PROGRESS' };
+  const detectar = crearDetectorPreparacion('preparacion:5', memoria(), async () => { total++; throw new Error('plugin'); });
+  await assert.rejects(detectar([preparando], 5), /plugin/);
+  await detectar([preparando], 5);
+  assert.equal(total, 1);
+  const sinAlmacenamiento = crearDetectorPreparacion('preparacion:5', {
+    getItem: () => null, setItem: () => { throw new Error('almacenamiento'); },
+  }, async () => assert.fail('No emitir sin reserva'));
+  await assert.rejects(sinAlmacenamiento([preparando], 5), /almacenamiento/);
+});
 
 test('solo detecta READY propio, incluyendo primera consulta, sin duplicar lecturas ni remontajes', async () => {
   const almacen = memoria();
